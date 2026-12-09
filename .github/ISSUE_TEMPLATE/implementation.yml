@@ -1,0 +1,54 @@
+name: Implementation ticket
+description: Define a scoped, verifiable feature, fix, refactor, test, documentation, or research task.
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Describe the objective, in-scope work, and explicit exclusions. Reference approved MVP or coding standards where relevant.
+      placeholder: |
+        Objective:
+        In scope:
+        Out of scope:
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: Write individually numbered, nonempty, verifiable Markdown checklist items. Replace the examples with actual requirements.
+      placeholder: |
+        - [ ] AC-1: Describe an observable outcome.
+        - [ ] AC-2: Describe another observable outcome.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Test and verification expectations
+      description: Identify tests or manual evidence for each AC, including relevant success, failure, and edge cases. Explain manual verification when automation is impractical.
+      placeholder: |
+        AC-1:
+        AC-2:
+        Applicable validation commands:
+    validations:
+      required: true
+  - type: textarea
+    id: cost-limitations
+    attributes:
+      label: Cost and limitations
+      description: Free-first; record dependencies, tooling limitations, and any costs requiring explicit approval. State none if not applicable.
+      placeholder: No additional cost; list limitations or approval requirements.
+    validations:
+      required: true
+  - type: textarea
+    id: planning
+    attributes:
+      label: Planning and dependencies
+      description: Record priority, story point estimate, prerequisites, and relevant issue or documentation links when known.
+      placeholder: |
+        Priority:
+        Story points:
+        Depends on:
+    validations:
+      required: false

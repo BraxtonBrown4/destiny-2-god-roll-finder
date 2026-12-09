@@ -1,0 +1,36 @@
+# Agent development instructions
+
+## Source of truth
+
+- Read [MVP.md](MVP.md), [CODING_STANDARDS.md](CODING_STANDARDS.md), the [README](README.md), and the assigned GitHub issue before implementation. Read architecture and testing documentation when available and relevant.
+- Implement only the authorized ticket and its acceptance criteria. Respect dependencies and approved product scope; stop and report conflicts or missing prerequisites.
+- Follow the pinned Node version in `.nvmrc`, committed lockfile and applicable established validation scripts. Use `npm ci` for reproducible installs. Pin new dependencies as required; do not make unrelated upgrades.
+- No paid services, additional credits, secrets in Git, protection bypasses, weakened checks, hidden findings, or unapproved dependency overrides. Report known security findings and limitations; never run `npm audit fix --force`.
+
+## Isolated parallel work
+
+- Start with at most two concurrent top-level Codex implementation sessions, in addition to ChatGPT coordinating, reviewing and handling non-conflicting GitHub changes. This is a project policy, not a product limit. Increase concurrency with owner agreement when enough independent tickets are ready and usage and review capacity permit.
+- Allow Codex to spawn specialized subagents when beneficial, particularly for independent research, testing and review. The parent session remains responsible for scope, coordinating any edits and verifying results. Subagents do not create additional independent ticket lanes without coordination.
+- Choose independent issues only after reviewing their dependencies and likely changed files. Never allow concurrent agents or subagents to modify the same shared files without coordination. Keep shared configuration, dependency lockfiles, database schema, common interfaces and documentation under one active writer at a time.
+- Use included Codex usage only. Parallel sessions and subagents can consume the allowance faster. Check remaining usage (for example, CLI `/status`) and reduce concurrency or pause new work near the limit. Do not switch to paid API usage, buy credits, or enable additional spending without explicit owner approval.
+- One issue per development branch and isolated working directory. Follow `<type>/<issue-number>-<short-kebab-description>` and Conventional Commits. Never commit or push directly to `main`.
+- For parallel local work, use a separate Git worktree from current `origin/main`. For example, from the primary repository, after confirming the branch name and directory are unused:
+
+  ```sh
+  git fetch origin --prune
+  git worktree add -b docs/80-agent-development-workflow ../god-roll-80 origin/main
+  cd ../god-roll-80
+  nvm use
+  ```
+
+  Substitute the assigned issue's branch and directory; do not execute the example for an existing branch. Install dependencies only as needed for that worktree. Do not switch, reset, clean or delete another active worktree or branch. Do not overwrite uncommitted changes.
+- The existing optional Codex Cloud environment named `destiny-2-god-roll-finder` provides another isolated workspace. Its instructions supplement these repository requirements; it is not required and this chat cannot submit tasks to it directly.
+- Before review and again if the base changes before merge, incorporate current main using an agreed safe Git strategy and rerun affected checks. Do not force push or resolve conflicting concurrent edits without coordination. Merge one PR at a time.
+
+## Implementation and handoff
+
+- An explicit owner instruction to implement an issue authorizes edits in that issue's scope. Unless the task explicitly restricts publication, it also authorizes a compliant commit, push of the issue branch and creation of a PR for review, subject to tool and sandbox approvals. Read-only requests are not implementation authorization.
+- Use the repository PR template, including actual AC-to-test/manual-evidence mapping, commands and results, documentation updates, security findings and limitations. Use `Closes #N` for completed tickets and `Refs #N` for interim work. Never claim tests were run when they were not.
+- Run applicable existing checks, including `git diff --check`, and `npm run validate` once established. For changed application code, include relevant positive, negative and edge-case tests. Report missing or unavailable checks and distinguish cloud bundling, simulators and real-device evidence.
+- Do not merge, enable auto-merge, close issues prematurely or change repository protections. Owner approval is required for each merge. Completed tickets close through their final PR; post-merge-only verification must be recorded before closing manually.
+- Return the PR URL, changed files, AC evidence, checks and unresolved blockers. Review-only GitHub changes need not be checked out locally. After an approved merge, remove a worktree or local branch only after confirming no uncommitted or unmerged work would be lost.
