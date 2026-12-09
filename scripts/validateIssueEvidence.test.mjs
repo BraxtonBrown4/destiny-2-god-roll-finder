@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { githubIssueLoader, validateIssueEvidence } from './validateIssueEvidence.mjs';
+import { fileURLToPath } from 'node:url';
+
+import {
+  githubIssueLoader,
+  issueCriteriaFingerprint,
+  validateIssueEvidence,
+} from './validateIssueEvidence.mjs';
 
 const repository = 'Owner/Example';
 const ticket = {
@@ -232,4 +242,47 @@ test('fails closed when the API denies access or cannot find the issue', async (
   }
   assert.throws(() => githubIssueLoader('owner/repo/extra-path', 'token'), /owner\/repo/);
   assert.throws(() => githubIssueLoader(repository, ''), /Issues read access/);
+});
+
+test('CLI strict mode requires current fingerprints and preserves legacy validation by default', async (context) => {
+  const directory = await mkdtemp(join(tmpdir(), 'issue-evidence-cli-'));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  const eventPath = join(directory, 'event.json');
+  const cliPath = fileURLToPath(new URL('./validateIssueEvidence.mjs', import.meta.url));
+  const preload = `data:text/javascript,${encodeURIComponent(
+    `globalThis.fetch = async () => Response.json(${JSON.stringify(ticket)});`,
+  )}`;
+
+  async function run(body, ...args) {
+    await writeFile(
+      eventPath,
+      JSON.stringify({ pull_request: { base: { repo: { full_name: repository } }, body } }),
+    );
+    return spawnSync(process.execPath, ['--import', preload, cliPath, ...args], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GITHUB_TOKEN: 'fixture',
+        GITHUB_REPOSITORY: repository,
+        GITHUB_EVENT_PATH: eventPath,
+      },
+    });
+  }
+
+  const body = pullRequest();
+  const revision = (fingerprint) => `\n## Acceptance criteria revisions\n\n- #12: ${fingerprint}\n`;
+  const legacy = await run(body, eventPath);
+  assert.equal(legacy.status, 0, legacy.stderr);
+  const missing = await run(body, '--strict');
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /Expected one ## Acceptance criteria revisions section/);
+  const stale = await run(body + revision('0'.repeat(64)), '--strict', eventPath);
+  assert.equal(stale.status, 1);
+  assert.match(stale.stderr, /acceptance criteria changed/);
+  const current = await run(
+    body + revision(issueCriteriaFingerprint(ticket)),
+    '--strict',
+    eventPath,
+  );
+  assert.equal(current.status, 0, current.stderr);
 });
