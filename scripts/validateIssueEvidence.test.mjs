@@ -85,6 +85,8 @@ test('rejects malformed, foreign, duplicate and comment-only issue links before 
     'Closes #0',
     'Closes #012',
     'Closes #9007199254740992',
+    'Closes: #12',
+    'Closes Owner/Example#12',
     'Closes other/project#12',
     'Closes https://github.com/other/project/issues/12',
     'Closes #12\nRefs #12',
@@ -95,14 +97,56 @@ test('rejects malformed, foreign, duplicate and comment-only issue links before 
   }
 });
 
-test('rejects extra closing instructions outside the declared linked issue section', async () => {
-  const body = pullRequest(
+test('rejects undeclared GitHub closing syntax before or after the link section', async () => {
+  const final = pullRequest();
+  const interim = pullRequest(
     'Refs #12',
     [first],
     '\n## Remaining acceptance criteria\n\n- #12: AC-2\n',
   );
-  await assert.rejects(validate(`${body}\nFixes #12\n`), /Place every closing reference/);
-  await assert.rejects(validate(`${body}\nResolves\n#12\n`), /Place every closing reference/);
+  for (const reference of [
+    'Fixes #12',
+    'Fixes: #13',
+    'CLOSES:#13',
+    'Fixes Owner/Example#13',
+    'Closes: Owner/Example#12',
+    'RESOLVES other/project#41',
+    'FiXeD: other/project#41',
+    'Resolves\n#13',
+    'Resolve: https://github.com/Owner/Example/issues/13',
+    'Close <https://github.com/other/project/issues/41>',
+    'Closed: [issue](https://github.com/other/project/issues/41)',
+  ]) {
+    for (const body of [final, interim]) {
+      await assert.rejects(
+        validate(`## Summary\n\n${reference}\n\n${body}`),
+        /Place every closing reference/,
+      );
+      await assert.rejects(validate(`${body}\n${reference}\n`), /Place every closing reference/);
+    }
+  }
+});
+
+test('allows multiple canonical closing links and rejects any extra body closing links', async () => {
+  const body = pullRequest('Closes #12\nCloses #17', [
+    first,
+    second,
+    '| #17 | AC-1 | Independent test | Pass |',
+    '| #17 | AC-2 | Manual check | Verified |',
+  ]);
+  const validateBoth = (body) =>
+    validateIssueEvidence({
+      body,
+      repository,
+      loadIssue: async (number) => ({ ...ticket, number }),
+    });
+
+  await validateBoth(body);
+  await assert.rejects(
+    validateBoth(`${body}\nFixes: #27, RESOLVES other/project#31\n`),
+    /Place every closing reference/,
+  );
+  await assert.rejects(validateBoth(`${body}\nCloses #12\n`), /Place every closing reference/);
 });
 
 test('rejects missing, closed and foreign issues and an issue number belonging to a pull request', async () => {

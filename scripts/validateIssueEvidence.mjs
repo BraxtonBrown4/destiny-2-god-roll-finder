@@ -6,7 +6,7 @@ const ISSUE_NUMBER = /^[1-9]\d*$/;
 const CRITERION = /^AC-[1-9]\d*$/;
 const LINK = /^(Refs|Closes) #([1-9]\d*)$/i;
 const CLOSING_REFERENCE =
-  /\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s+(?:https?:\/\/\S+\/issues\/|[\w.-]+\/[\w.-]+#|#)\d+/gi;
+  /\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)(?:\s*:\s*|\s+)(?:<|\[[^\]\n]*\]\()?\s*(?:https?:\/\/[^\s<>]+\/issues\/|[\w.-]+\/[\w.-]+#|#)\d+/i;
 const EVIDENCE_HEADER = ['Issue', 'AC', 'Test or manual evidence', 'Result'];
 const EVIDENCE_PLACEHOLDER = /^(?:n\/?a|none|tbd|todo|pending)$/i;
 
@@ -37,15 +37,19 @@ function markdownLines(body) {
     });
 }
 
-function section(lines, name, { preserveBlankLines = false } = {}) {
+function sectionRange(lines, name) {
   const matches = lines.flatMap((line, index) => (line.trimEnd() === `## ${name}` ? [index] : []));
   if (matches.length !== 1) throw new Error(`Expected one ## ${name} section.`);
-  const contents = [];
-  for (const line of lines.slice(matches[0] + 1)) {
-    if (/^ {0,3}#{1,2}(?:\s|$)/.test(line)) break;
-    if (preserveBlankLines || line.trim()) contents.push(line.trim());
-  }
-  return preserveBlankLines ? contents.join('\n').trim().split('\n') : contents;
+  const start = matches[0] + 1;
+  const nextHeading = lines.findIndex(
+    (line, index) => index >= start && /^ {0,3}#{1,2}(?:\s|$)/.test(line),
+  );
+  return [start, nextHeading === -1 ? lines.length : nextHeading];
+}
+
+function section(lines, name, { preserveBlankLines = false } = {}) {
+  const contents = lines.slice(...sectionRange(lines, name)).map((line) => line.trim());
+  return preserveBlankLines ? contents.join('\n').trim().split('\n') : contents.filter(Boolean);
 }
 
 function criterionIds(issue) {
@@ -65,18 +69,19 @@ function criterionIds(issue) {
 
 function readLinks(lines) {
   const links = new Map();
-  for (const line of section(lines, 'Linked issue')) {
-    const match = LINK.exec(line);
+  const [start, end] = sectionRange(lines, 'Linked issue');
+  for (const line of lines.slice(start, end)) {
+    if (!line.trim()) continue;
+    const match = LINK.exec(line.trim());
     if (!match || links.has(match[2]) || !Number.isSafeInteger(Number(match[2]))) {
       throw new Error('List each linked issue once as Refs #N or Closes #N on its own line.');
     }
     links.set(match[2], match[1].toLowerCase());
   }
   if (!links.size) throw new Error('Link at least one open issue.');
-  const closingReferences = lines.join('\n').match(CLOSING_REFERENCE) ?? [];
-  const declaredClosingLinks = [...links.values()].filter((mode) => mode === 'closes');
-  if (closingReferences.length !== declaredClosingLinks.length) {
-    throw new Error('Place every closing reference in the Linked issue section.');
+  const outsideSections = [lines.slice(0, start), lines.slice(end)];
+  if (outsideSections.some((outside) => CLOSING_REFERENCE.test(outside.join('\n')))) {
+    throw new Error('Place every closing reference in the Linked issue section using Closes #N.');
   }
   return links;
 }
