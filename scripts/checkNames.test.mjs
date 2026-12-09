@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { validateNames } from './checkNames.mjs';
+import { validateSqliteNames } from './sqliteNames.mjs';
+
+test('accepts owned names, Expo routes and narrow configuration exceptions', () => {
+  const files = {
+    'src/app/_layout.tsx': '',
+    'src/app/index.tsx': '',
+    'src/app/+html.tsx': '',
+    'src/app/weapons/[weaponHash]+api.ts': '',
+    'src/app/+not-found.tsx': '',
+    'src/app/+native-intent.tsx': '',
+    'src/app/(tabs,settings)/weapon-search.web.tsx': '',
+    'src/app/(tabs)/weapons/[weaponHash].tsx': '',
+    'src/app/[...routeParts]/index.tsx': '',
+    'src/components/WeaponCard.tsx': 'export function WeaponCard() { return <></>; }',
+    'src/components/WeaponCard.ios.tsx': 'export default class WeaponCard {}',
+    'src/components/WeaponCard.ios.test.tsx': '',
+    'src/components/WeaponCard.test.web.tsx': '',
+    'src/features/weapon-search/useWeaponSearch.ts': '',
+    'src/features/weapon-search/useWeaponSearch.test.tsx': '',
+    'src/theme/ThemeProvider.tsx':
+      'const ThemeProvider = memo(() => null); export { ThemeProvider as default };',
+    'assets/solar-icon.png': '',
+    'docs/CODING_STANDARDS.md': '',
+    '.github/ISSUE_TEMPLATE/implementation.yml': '',
+    '.github/pull_request_template.md': '',
+    'app.config.ts': '',
+    'eslint.config.cjs': '',
+    'expo-env.d.ts': '',
+    'android/Generated_File.tsx': '',
+    '.env.example':
+      '# Example\nexport EXPO_PUBLIC_API_URL=placeholder\nNOTE="first\nnot_a_key=second"\n',
+  };
+  assert.deepEqual(
+    validateNames(Object.keys(files), (file) => files[file]),
+    [],
+  );
+});
+
+test('reports invalid paths, filename/export case, test placement and environment keys', () => {
+  const files = {
+    'src/app/(Wrong_Group)/index.tsx': '',
+    'src/app/[weapon_hash].tsx': '',
+    'src/app/WeaponSearch.tsx': '',
+    'src/app/+typo.tsx': '',
+    'src/app/index.test.tsx': '',
+    'src/features/WeaponSearch/helper_module.ts': '',
+    'src/components/WeaponCard.tsx': 'export default function Weaponcard() { return null; }',
+    'src/components/weaponCard.tsx': 'export default function weaponCard() { return null; }',
+    'src/components/Weaponcard.test.tsx': '',
+    'src/modules/Missing.test.ts': '',
+    'assets/SolarIcon.png': '',
+    'docs/Setup.md': '',
+    'src/utils/_layout.tsx': '',
+    'src/utils/fake.config.ts': '',
+    'src/components/WeaponPanel.darwin.tsx': 'export const WeaponPanel = () => null;',
+    '.env.example': 'wrongKey=sentinel-value\nBAD-KEY=other-value\n1BAD=example\n',
+  };
+
+  const errors = validateNames(Object.keys(files), (file) => files[file]);
+  for (const [file, pattern] of [
+    ['src/app/(Wrong_Group)/index.tsx', /directory.*valid Expo/],
+    ['src/app/[weapon_hash].tsx', /kebab-case Expo route/],
+    ['src/app/WeaponSearch.tsx', /kebab-case Expo route/],
+    ['src/app/+typo.tsx', /supported special filename/],
+    ['src/app/index.test.tsx', /Move tests outside src\/app/],
+    ['src/features/WeaponSearch/helper_module.ts', /directory/],
+    ['src/features/WeaponSearch/helper_module.ts', /camelCase module/],
+    ['src/components/WeaponCard.tsx', /named "WeaponCard".*case-sensitive/],
+    ['src/components/weaponCard.tsx', /PascalCase/],
+    ['src/components/Weaponcard.test.tsx', /Weaponcard\.tsx.*case-sensitive/],
+    ['src/modules/Missing.test.ts', /colocate the test/],
+    ['assets/SolarIcon.png', /kebab-case image/],
+    ['docs/Setup.md', /UPPER_SNAKE_CASE documentation/],
+    ['src/utils/_layout.tsx', /PascalCase/],
+    ['src/utils/fake.config.ts', /camelCase module/],
+    ['src/components/WeaponPanel.darwin.tsx', /PascalCase/],
+    ['.env.example', /"wrongKey".*UPPER_SNAKE_CASE/],
+    ['.env.example', /"BAD-KEY".*UPPER_SNAKE_CASE/],
+    ['.env.example', /"1BAD".*UPPER_SNAKE_CASE/],
+  ]) {
+    assert.ok(
+      errors.some((error) => error.startsWith(`${file}: `) && pattern.test(error)),
+      file,
+    );
+  }
+  assert.doesNotMatch(errors.join('\n'), /sentinel-value|other-value/);
+});
+
+test('checks reusable SQLite table, column and ordered index identifiers', () => {
+  assert.deepEqual(
+    validateSqliteNames({
+      table: 'weapon_perks',
+      columns: ['weapon_hash', 'perk_hash'],
+      indexes: [
+        { name: 'idx_weapon_perks_weapon_hash_perk_hash', columns: ['weapon_hash', 'perk_hash'] },
+      ],
+    }),
+    [],
+  );
+  assert.deepEqual(
+    validateSqliteNames({
+      table: 'weapon_perk',
+      columns: ['WeaponHash'],
+      indexes: [
+        { name: 'idx_weapon_perk_perk_hash_weapon_hash', columns: ['weapon_hash', 'perk_hash'] },
+      ],
+    }),
+    [
+      'Table "weapon_perk" must use plural snake_case (for example, weapon_perks).',
+      'Column "weapon_perk.WeaponHash" must use snake_case.',
+      'Index "idx_weapon_perk_perk_hash_weapon_hash" on "weapon_perk" must follow idx_<table>_<columns> (idx_weapon_perk_weapon_hash_perk_hash).',
+    ],
+  );
+});
+
+test('CLI validates index paths, ignores untracked files and fails with actionable stderr', (context) => {
+  const root = mkdtempSync(join(tmpdir(), 'god-roll-names-'));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const cli = join(root, 'scripts/checkNames.mjs');
+  mkdirSync(dirname(cli));
+  copyFileSync(fileURLToPath(new URL('./checkNames.mjs', import.meta.url)), cli);
+  symlinkSync(
+    fileURLToPath(new URL('../node_modules', import.meta.url)),
+    join(root, 'node_modules'),
+    'junction',
+  );
+  const git = (...args) => execFileSync('git', ['-C', root, ...args]);
+  const run = () => spawnSync(process.execPath, [cli], { cwd: tmpdir(), encoding: 'utf8' });
+
+  git('init', '--quiet');
+  writeFileSync(join(root, 'README.md'), '# Test');
+  writeFileSync(join(root, 'Wrong Name.ts'), '');
+  git('add', 'README.md');
+  assert.equal(run().status, 0);
+
+  git('add', 'Wrong Name.ts');
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Wrong Name\.ts: Use a camelCase module filename\./);
+});

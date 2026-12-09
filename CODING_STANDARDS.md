@@ -36,7 +36,16 @@ Prefer full, meaningful names. Avoid unexplained abbreviations, Hungarian notati
 - Validate owned SQLite schema identifiers against naming patterns in schema tests; validate owned environment variable names in configuration checks.
 - Run `npm run check:names` and lint locally and in required CI. Include positive and negative fixtures, including valid Expo Router filenames; reject invalid names with actionable messages. No paid tool is required for these checks.
 
-ESLint checks TypeScript identifier casing and JSX component usage. It allows UPPER_SNAKE_CASE for module-level constants and accepts external object keys as written. Review whether names are descriptive, whether a constant belongs at module scope, and whether hook and handler names express their purpose. Filename, schema and environment variable validation are separate bootstrap work.
+ESLint checks TypeScript identifier casing and JSX component usage. It allows UPPER_SNAKE_CASE for module-level constants and accepts external object keys as written. Review whether names are descriptive, whether a constant belongs at module scope, and whether hook and handler names express their purpose.
+
+Run `npm run check:names` after staging new or renamed paths. The validator checks tracked directory, source, documentation and image names. It reads tracked dotenv-style `.env`, `.env.*` and `.envrc` files for UPPER_SNAKE_CASE keys and reports only key names. Untracked local environment files and runtime environment variables are outside this check.
+
+- A non-route `.tsx` filename must match its default component export (or a named export when there is no default) exactly. A test uses the source basename plus `.test` and sits beside its tracked source. Platform-specific tests can match a platform variant or the shared source. Tests belong outside `src/app/`.
+- Expo route groups, camelCase dynamic and catch-all parameters, and the special filenames `_layout`, `+html`, `+native-intent`, `+not-found` and `+middleware`, plus the `+api` route suffix, are allowed inside `src/app/`. The `.android`, `.ios`, `.native` and `.web` suffixes are recognized. Expo handles route placement and platform fallback requirements.
+- Exceptions cover the listed root tool configurations, Expo-generated output, GitHub's templates and the existing tooling filenames `scripts/verify-eslint.cjs` and `scripts/fixtures/dev-workflow/mock-gh.cjs`. Downloaded artwork stays outside the tracked repository.
+- Future schema tests can import `validateSqliteNames({ table, columns, indexes })` from `scripts/sqliteNames.mjs` and assert an empty diagnostics array for each owned table. Pass each index's name and column names in declaration order. The check enforces snake_case, an ending `s` (excluding `ss`, `us` and `is`) for regular plurals, and exact `idx_<table>_<columns>` spelling. Review grammatical plurality and explicitly review any irregular plural before extending the rule.
+
+Run `node --test scripts/checkNames.test.mjs` to verify the fixtures and CLI exit behavior. Required CI wiring is tracked in issue #23.
 
 ## 2. TypeScript and formatting (approved)
 
