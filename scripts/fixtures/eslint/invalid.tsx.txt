@@ -1,0 +1,38 @@
+import { useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
+
+export interface weaponType {
+  name: string;
+}
+
+const WEAPON_CARD = () => <Text>Weapon</Text>;
+
+export function WeaponScreen({ isVisible }: { isVisible: boolean }) {
+  if (isVisible) {
+    useState(false);
+  }
+  const label = useMemo(() => (isVisible ? 'Weapon' : 'Hidden'), []);
+  return (
+    <>
+      <Text>{label}</Text>
+      <WEAPON_CARD />
+    </>
+  );
+}
+
+export function loadWeapon(weapon_name: string, input: unknown, payload: any) {
+  var weaponName: string = payload.name;
+  const unsafeName = input as string;
+  const optionalName = [weapon_name].find(Boolean)!;
+  Promise.resolve(weaponName);
+  void Promise.resolve(unsafeName);
+  debugger;
+  console.log(optionalName);
+  return weaponName;
+}
+
+// eslint-disable-next-line no-console
+console.warn('Unexplained ESLint suppression');
+
+// @ts-expect-error
+export const weaponCount: number = 'one';

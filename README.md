@@ -28,11 +28,15 @@ npx expo start
 
 Scan the generated QR code to open the application in Expo Go.
 
-## Type Checking
+## Local Validation
 
 ```bash
 npm run typecheck
+npm run lint
+node scripts/verify-eslint.cjs
 ```
+
+Use `npm run lint:fix` to apply ESLint's automatic fixes. The fixture command checks that valid examples pass and that invalid examples trigger the expected rules.
 
 ## Documentation
 
