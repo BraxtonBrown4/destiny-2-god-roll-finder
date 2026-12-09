@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { discoverHeads, revalidateHead } from './revalidateIssueEvidence.mjs';
+import { issueCriteriaFingerprint } from './validateIssueEvidence.mjs';
+
+const REPOSITORY = 'example/project';
+const FIRST_HEAD = 'a'.repeat(40);
+const NEXT_HEAD = 'b'.repeat(40);
+
+function fixture() {
+  const issue = {
+    number: 13,
+    state: 'open',
+    repository_url: `https://api.github.com/repos/${REPOSITORY}`,
+    body: '## Acceptance criteria\n\n- [ ] AC-1: Original requirement',
+  };
+  const body = `## Linked issue
+
+Closes #13
+
+## Acceptance criteria evidence
+
+| Issue | AC | Test or manual evidence | Result |
+| --- | --- | --- | --- |
+| #13 | AC-1 | Deterministic fixture | Pass |
+
+## Acceptance criteria revisions
+
+- #13: ${issueCriteriaFingerprint(issue)}`;
+  const pull = {
+    number: 20,
+    title: 'ci: revalidate issue evidence',
+    head: { sha: FIRST_HEAD },
+    base: { ref: 'main', repo: { full_name: REPOSITORY } },
+    body,
+    draft: false,
+  };
+  const pulls = [pull];
+  const statuses = new Map();
+  const publications = [];
+  const listPulls = async () => structuredClone(pulls);
+  const loadIssue = async () => structuredClone(issue);
+  const run = (sha, overrides = {}) =>
+    revalidateHead({
+      sha,
+      repository: REPOSITORY,
+      listPulls,
+      loadIssue,
+      publish: async (status) => {
+        statuses.set(sha, status);
+        publications.push(status);
+      },
+      ...overrides,
+    });
+  const discover = (eventName, event) =>
+    discoverHeads({ eventName, event, repository: REPOSITORY, listPulls });
+  return { issue, pull, pulls, statuses, publications, body, run, discover };
+}
+
+test('a PR body edit supersedes its successful status on the same SHA', async () => {
+  const { pull, statuses, publications, run, discover } = fixture();
+  await run(FIRST_HEAD);
+  assert.equal(statuses.get(FIRST_HEAD), 'success');
+
+  pull.body = pull.body.replace('| Pass |', '| Pending |');
+  const heads = await discover('pull_request_target', { action: 'edited', pull_request: pull });
+  assert.deepEqual(heads, [FIRST_HEAD]);
+  await assert.rejects(run(heads[0]), /Evidence rows require/);
+  assert.deepEqual(publications, ['pending', 'success', 'pending', 'failure']);
+});
+
+test('edited issue requirements invalidate success even when the AC ID is unchanged', async () => {
+  const { issue, pull, pulls, publications, run, discover } = fixture();
+  await run(FIRST_HEAD);
+  pulls.push({
+    ...pull,
+    number: 21,
+    head: { sha: NEXT_HEAD },
+    body: pull.body.replaceAll('#13', '#15'),
+  });
+  const originalFingerprint = issueCriteriaFingerprint(issue);
+  issue.body = issue.body.replace('Original requirement', 'Changed requirement');
+  const heads = await discover('issues', { action: 'edited', issue, changes: { body: {} } });
+  assert.deepEqual(heads, [FIRST_HEAD]);
+  await assert.rejects(run(heads[0]), /acceptance criteria changed/);
+  assert.deepEqual(publications, ['pending', 'success', 'pending', 'failure']);
+
+  pull.body = pull.body.replace(originalFingerprint, issueCriteriaFingerprint(issue));
+  await run(FIRST_HEAD);
+  assert.equal(publications.at(-1), 'success');
+});
+
+test('updating the fingerprint alone does not satisfy a newly added AC', async () => {
+  const { issue, pull, run } = fixture();
+  const previous = issueCriteriaFingerprint(issue);
+  issue.body += '\n- [ ] AC-2: Additional requirement';
+  pull.body = pull.body.replace(previous, issueCriteriaFingerprint(issue));
+  await assert.rejects(run(FIRST_HEAD), /requires evidence for AC-2/);
+});
+
+test('a synchronize event validates the new SHA using current PR data', async () => {
+  const { pull, statuses, run, discover } = fixture();
+  await run(FIRST_HEAD);
+  pull.head.sha = NEXT_HEAD;
+  pull.body = '';
+  const heads = await discover('pull_request_target', {
+    action: 'synchronize',
+    pull_request: { ...pull, body: 'Stale event body' },
+  });
+  assert.deepEqual(heads, [NEXT_HEAD]);
+  assert.equal(statuses.has(NEXT_HEAD), false);
+  await assert.rejects(run(heads[0]), /Linked issue/);
+  assert.equal(statuses.get(NEXT_HEAD), 'failure');
+});
+
+test('a second main PR on the same SHA cannot mask an invalid PR', async () => {
+  const { pull, pulls, statuses, run } = fixture();
+  await run(FIRST_HEAD);
+  pulls.push({ ...pull, number: 21, body: '' });
+  await assert.rejects(run(FIRST_HEAD), /Linked issue/);
+  assert.equal(statuses.get(FIRST_HEAD), 'failure');
+});
+
+test('a metadata edit between snapshots prevents success even when both snapshots validate', async () => {
+  const { pull, publications, run } = fixture();
+  await run(FIRST_HEAD);
+  let reads = 0;
+  await assert.rejects(
+    run(FIRST_HEAD, {
+      listPulls: async () => [{ ...pull, title: `Title ${++reads}` }],
+    }),
+    /changed during validation/,
+  );
+  assert.deepEqual(publications, ['pending', 'success', 'pending', 'failure']);
+});
+
+test('lookup failures replace a previous success after pending is published', async () => {
+  const { publications, run } = fixture();
+  await run(FIRST_HEAD);
+  await assert.rejects(
+    run(FIRST_HEAD, {
+      loadIssue: async () => {
+        assert.equal(publications.at(-1), 'pending');
+        throw new Error('API unavailable');
+      },
+    }),
+    /API unavailable/,
+  );
+  assert.deepEqual(publications, ['pending', 'success', 'pending', 'failure']);
+});
+
+test('issue title edits do not route PRs, while issue state changes do', async () => {
+  const { issue, discover, run } = fixture();
+  assert.deepEqual(
+    await discover('issues', { action: 'edited', issue, changes: { title: {} } }),
+    [],
+  );
+  issue.state = 'closed';
+  assert.deepEqual(await discover('issues', { action: 'closed', issue }), [FIRST_HEAD]);
+  await assert.rejects(run(FIRST_HEAD), /must resolve to an open issue/);
+});
+
+test('retired heads fail, and a checkbox-only change preserves the criterion fingerprint', async () => {
+  const { issue, pull, statuses, run } = fixture();
+  await run(FIRST_HEAD);
+  issue.body = issue.body.replace('[ ]', '[x]');
+  await run(FIRST_HEAD);
+  assert.equal(statuses.get(FIRST_HEAD), 'success');
+  pull.head.sha = NEXT_HEAD;
+  await assert.rejects(run(FIRST_HEAD), /No open PR/);
+  assert.equal(statuses.get(FIRST_HEAD), 'failure');
+});

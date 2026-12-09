@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -52,8 +53,8 @@ function section(lines, name, { preserveBlankLines = false } = {}) {
   return preserveBlankLines ? contents.join('\n').trim().split('\n') : contents.filter(Boolean);
 }
 
-function criterionIds(issue) {
-  const criteria = new Set();
+function readCriteria(issue) {
+  const criteria = new Map();
   for (const line of section(markdownLines(issue.body), 'Acceptance criteria')) {
     const match = /^[-*+] \[[ xX]\] (AC-[1-9]\d*):\s*(\S.*)$/u.exec(line);
     if (!match || criteria.has(match[1])) {
@@ -61,10 +62,17 @@ function criterionIds(issue) {
         `Issue #${issue.number} requires unique, numbered, nonempty AC checklist items.`,
       );
     }
-    criteria.add(match[1]);
+    criteria.set(match[1], match[2]);
   }
   if (!criteria.size) throw new Error(`Issue #${issue.number} has no acceptance criteria.`);
   return criteria;
+}
+
+export function issueCriteriaFingerprint(issue) {
+  const criteria = [...readCriteria(issue)].sort(([left], [right]) =>
+    left.localeCompare(right, 'en'),
+  );
+  return createHash('sha256').update(JSON.stringify(criteria)).digest('hex');
 }
 
 function readLinks(lines) {
@@ -84,6 +92,25 @@ function readLinks(lines) {
     throw new Error('Place every closing reference in the Linked issue section using Closes #N.');
   }
   return links;
+}
+
+export function linkedIssueNumbers(body) {
+  return [...readLinks(markdownLines(body)).keys()].map(Number);
+}
+
+function readFingerprints(lines, links) {
+  const fingerprints = new Map();
+  for (const line of section(lines, 'Acceptance criteria revisions')) {
+    const match = /^- #([1-9]\d*): ([a-f0-9]{64})$/.exec(line);
+    if (!match || !links.has(match[1]) || fingerprints.has(match[1])) {
+      throw new Error('List each linked issue once with its current AC fingerprint.');
+    }
+    fingerprints.set(match[1], match[2]);
+  }
+  if (fingerprints.size !== links.size) {
+    throw new Error('Include the AC fingerprint for every linked issue.');
+  }
+  return fingerprints;
 }
 
 function tableCells(line) {
@@ -154,7 +181,12 @@ function readRemaining(lines, links) {
 }
 
 /** Check declared metadata against the actual current issues. Evidence truth requires review. */
-export async function validateIssueEvidence({ body, repository, loadIssue }) {
+export async function validateIssueEvidence({
+  body,
+  repository,
+  loadIssue,
+  requireRevisions = false,
+}) {
   if (typeof repository !== 'string' || !REPOSITORY.test(repository)) {
     throw new Error('Expected a GitHub repository in owner/repo format.');
   }
@@ -162,6 +194,7 @@ export async function validateIssueEvidence({ body, repository, loadIssue }) {
   const lines = markdownLines(body);
   const links = readLinks(lines);
   const evidence = readEvidence(lines, links);
+  const fingerprints = requireRevisions ? readFingerprints(lines, links) : undefined;
   const remaining = readRemaining(lines, links);
   const issueRepository = `https://api.github.com/repos/${repository.toLowerCase()}`;
 
@@ -176,12 +209,17 @@ export async function validateIssueEvidence({ body, repository, loadIssue }) {
       throw new Error(`#${number} must resolve to an open issue in ${repository}.`);
     }
 
-    const criteria = criterionIds(issue);
+    const criteria = readCriteria(issue);
+    if (fingerprints && fingerprints.get(number) !== issueCriteriaFingerprint(issue)) {
+      throw new Error(
+        `Issue #${number} acceptance criteria changed. Review the evidence and update the fingerprint.`,
+      );
+    }
     const mapped = evidence.get(number);
     if (!mapped.size || [...mapped].some((criterion) => !criteria.has(criterion))) {
       throw new Error(`Issue #${number} requires evidence for known AC in the PR's scope.`);
     }
-    const missing = [...criteria].filter((criterion) => !mapped.has(criterion));
+    const missing = [...criteria.keys()].filter((criterion) => !mapped.has(criterion));
     if (mode === 'closes' && missing.length) {
       throw new Error(`Closing #${number} requires evidence for ${missing.join(', ')}.`);
     }
@@ -231,6 +269,11 @@ export function githubIssueLoader(repository, token, fetchIssue = fetch) {
 }
 
 async function main() {
+  if (process.argv[2] === '--fingerprint' && process.argv.length === 4) {
+    const issue = JSON.parse(await readFile(process.argv[3], 'utf8'));
+    process.stdout.write(`- #${issue.number}: ${issueCriteriaFingerprint(issue)}\n`);
+    return;
+  }
   const eventPath = process.argv[2] ?? process.env.GITHUB_EVENT_PATH;
   if (!eventPath || process.argv.length > 3) {
     throw new Error('Usage: node scripts/validateIssueEvidence.mjs [pull-request-event.json]');
