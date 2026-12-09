@@ -1,0 +1,33 @@
+import { useMemo } from 'react';
+import { Text } from 'react-native';
+
+const DEFAULT_WEAPON_NAME = 'The Mountaintop';
+
+interface Weapon {
+  name: string;
+}
+
+type ManifestItem = { display_name?: unknown };
+
+function toWeapon(item: ManifestItem): Weapon {
+  const { display_name: displayName } = item;
+  return { name: typeof displayName === 'string' ? displayName : DEFAULT_WEAPON_NAME };
+}
+
+function useWeaponName(item: ManifestItem) {
+  return useMemo(() => toWeapon(item).name, [item]);
+}
+
+export const WeaponCard = ({ item }: { item: ManifestItem }) => {
+  const weaponName = useWeaponName(item);
+  return <Text>{weaponName}</Text>;
+};
+
+export async function loadWeaponName() {
+  const weaponName = await Promise.resolve(DEFAULT_WEAPON_NAME);
+  return weaponName;
+}
+
+export function reportReady(onReady: (weaponName: string) => void, onError: (error: unknown) => void) {
+  loadWeaponName().then(onReady).catch(onError);
+}

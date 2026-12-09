@@ -29,12 +29,14 @@
 
 Prefer full, meaningful names. Avoid unexplained abbreviations, Hungarian notation and misleading names. Use plural names for collections. Preserve external Bungie fields and framework-required names at their boundaries; map external data into our own conventions. Expo Router special filenames and dynamic route parameters (e.g. `_layout.tsx`, `index.tsx`, `[weaponHash].tsx`), platform suffixes, package/config files, generated files and external downloaded artwork names are exceptions. Do not rename third-party data merely to satisfy linting.
 
-### Required naming enforcement (approved; implementation pending)
+### Required naming enforcement (approved)
 
 - Enforce identifier casing and JSX component casing through ESLint with context-specific rules; use TypeScript-aware ESLint rules and verify their configuration. Boolean prefixes and semantic names require review when not reliably detectable.
 - Enforce tracked source file and folder names using `eslint-plugin-check-file` or a small Node validator, including case-sensitive component filename matching and documented framework exceptions.
 - Validate owned SQLite schema identifiers against naming patterns in schema tests; validate owned environment variable names in configuration checks.
 - Run `npm run check:names` and lint locally and in required CI. Include positive and negative fixtures, including valid Expo Router filenames; reject invalid names with actionable messages. No paid tool is required for these checks.
+
+ESLint checks TypeScript identifier casing and JSX component usage. It allows UPPER_SNAKE_CASE for module-level constants and accepts external object keys as written. Review whether names are descriptive, whether a constant belongs at module scope, and whether hook and handler names express their purpose. Filename, schema and environment variable validation are separate bootstrap work.
 
 ## 2. TypeScript and formatting (approved)
 
@@ -52,6 +54,21 @@ Prefer full, meaningful names. Avoid unexplained abbreviations, Hungarian notati
 - Use Prettier, ESLint and EditorConfig. Provide `npm run lint`, `npm run lint:fix`, `npm run format` and `npm run format:check`; CI runs the non-mutating checks and fails on violations.
 - Use standard formatting and linting configuration in version control. Review subjective readability and complexity rather than imposing arbitrary file/function lengths.
 
+Run `npm run lint` for the Expo ESLint rules and TypeScript-aware checks, and `npm run lint:fix` to apply automatic fixes. Run `node scripts/verify-eslint.cjs` after changing the lint configuration to verify the rules with passing and failing examples. ESLint checks React Hooks, unused bindings, unsafe TypeScript operations, unexplained suppressions, unhandled promises, `var` and `debugger` statements. Keep any `@ts-expect-error` or ESLint suppression specific and explain why it is needed. Prettier configuration and required CI enforcement are pending.
+
+#### ESLint compatibility and upgrade path
+
+As of December 9, 2026, ESLint 10 is the maintained upstream line. Expo `58.1.2` recommends `eslint-config-expo@~58.0.4`. The released preset `58.0.4` declares an ESLint peer of `>=8.10`, and two of its dependencies limit the effective range to ESLint 9. The project pins `9.39.5`, the final ESLint 9 release, which reached end of life on August 6, 2026. These lint tools run locally at no additional cost. [ESLint version support](https://eslint.org/version-support/)
+
+| Plugin | Expo preset range | Locked version | Highest ESLint peer range |
+|---|---|---|---|
+| `eslint-plugin-react` | `^7.37.3` | `7.37.5` | `^9.7` |
+| `eslint-plugin-import` | `^2.30.0` | `2.32.0` | `^9` |
+
+An isolated npm dry run with strict peer checks rejected `eslint@10.16.0` with `ERESOLVE`. Expo also reports that `react/display-name` fails at runtime because the React plugin uses `context.getFilename()`, which ESLint 10 removed. Expo narrowed the preset's peer declaration to `>=8.10 <10` upstream to surface the conflict during installation. The locked React Hooks, typescript-eslint, and ESLint comments packages already declare ESLint 10 support. [Expo compatibility report](https://github.com/expo/expo/issues/53642) · [Expo peer range correction](https://github.com/expo/expo/pull/53661)
+
+Upgrade when Expo publishes a preset for the project's SDK that resolves ESLint 10-compatible releases of both plugins or adopts compatible replacements. Verify the new combination on the pinned Node version with a clean `npm ci --strict-peer-deps`, the scaffold lint, lint fixtures, type checking, Expo's dependency check, and `npm audit`. If support first ships in a later SDK, handle the SDK upgrade separately. Keep strict peer resolution enabled during compatibility verification.
+
 ### Developer-only diagnostic logging (approved policy; exact viewer and retention pending)
 
 - Use a shared application logger rather than direct `console.*` calls in feature code. Record useful diagnostics for Manifest version checks, downloads, processing and validation, image synchronization, database queries/search timing and errors. Prefer structured events with timestamps, severity and operation context.
@@ -59,6 +76,8 @@ Prefer full, meaningful names. Avoid unexplained abbreviations, Hungarian notati
 - Never record API keys, authorization headers, tokens, credentials, or unnecessary personal information. Sanitize error details and do not log raw API payloads or full SQL parameters. Log failures with sufficient safe context to diagnose them.
 - Proposed free implementation: a small TypeScript logger with a bounded in-memory buffer, severity levels (`debug`, `info`, `warn`, `error`), and development-only viewer. Persistent/exportable logs are optional future work; choose a buffer limit and exact UI during implementation.
 - Enforce no direct console calls through ESLint, with narrowly scoped exceptions for the logger and required tooling. Test developer-mode gating, redaction, buffer bounds (if used), and error reporting; verify the normal UI does not expose technical logs. CI must pass these checks.
+
+The console rule permits calls in two exact paths, `src/utils/logger.ts` for the shared application logger and `scripts/verify-eslint.cjs` for terminal test output. The logger implementation and developer-mode behavior remain future work.
 
 ## 3. Source organization and architecture (approved)
 
@@ -193,7 +212,7 @@ Proposed scripts: `npm run typecheck`, `npm run lint`, `npm run format:check`, `
 - Quality gate measurement/exclusions, exact tool configurations and test split (thresholds approved in section 11).
 - Runner quotas, branch protection implementation and any free-tier constraints.
 
-Version this approved document in Git alongside `MVP.md` and reference it from issue/PR templates and CI setup tickets. Future standards changes require explicit review and approval. Nothing here claims checks are configured or verified yet.
+Version this approved document in Git alongside `MVP.md` and reference it from issue/PR templates and CI setup tickets. Future standards changes require explicit review and approval.
 
 ## 9. Incremental UI/UX review during implementation (approved)
 
@@ -226,7 +245,7 @@ Maintain documentation in Git alongside the implementation; update it in the sam
 - Require a valid linked implementation issue with acceptance criteria; validate branch, commit and PR conventions and require AC-to-test/manual-evidence mapping. Each feature includes applicable tests and each reproducible bug fix a regression test. Human verification remains necessary for subjective AC; CI cannot establish that checked boxes are truthful.
 - Required check categories: naming and architecture boundaries, strict TypeScript checking, ESLint, Prettier, documentation and relative links, secret scanning, dependency vulnerability review, unit/component/real SQLite integration tests as applicable, built-app UI tests under the approved execution policy, Expo compatibility checks, coverage and static analysis. Apply the previously approved 80% new-code coverage target. Verify measurement and exclusions; approved duplication limit is at most 3% on new code, with zero unresolved blocking security issues, all required checks passing, and Sonar's applicable reliability/security/maintainability gate and security hotspot review. SonarQube Cloud is preferred if its free tier supports the workflow; otherwise use free local lint/coverage/duplication tools and document differences.
 - Provide a reproducible local `npm run validate` for host-compatible checks and separate documented native simulator/device commands. Use pinned tools and the lockfile; CI uses `npm ci`. Required checks must not be silently skipped, marked `continue-on-error`, or bypassed to merge. Keep exceptions narrow, explicitly approved and auditable. Protect workflow/validator changes through review where possible; use least-privilege CI permissions and no untrusted code with secrets.
-- Establish stable required status checks and verify them with passing and deliberately failing PRs before feature work. Test invalid issue links, missing AC, naming violations, type errors, failing tests and quality failures. Document any bootstrap exception, runner/plan constraints, and manual evidence requirements. All configuration and enforcement remain unimplemented until bootstrap.
+- Establish stable required status checks and verify them with passing and deliberately failing PRs before feature work. Test invalid issue links, missing AC, naming violations, type errors, failing tests and quality failures. Document any bootstrap exception, runner/plan constraints, and manual evidence requirements. Required CI status checks remain pending as documented in section 6.1.
 
 ## References
 
