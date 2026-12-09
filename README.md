@@ -94,6 +94,14 @@ node --test scripts/validateGit.test.mjs
 
 Use a checkout with full Git history. The commit check reports each invalid subject with its commit ID and exits with status 1 if any fail. See [Git conventions](./CODING_STANDARDS.md#6-git-and-pull-requests-approved-enforcement-pending) for the accepted formats and generated metadata policy.
 
+### Issue linkage and evidence
+
+Use the PR template. In **Linked issue**, put one `Closes #N` or `Refs #N` per line. Each reference must point to an open issue in this repository. The issue's **Acceptance criteria** section must contain unique, numbered checklist items such as `- [ ] AC-1: Describe the observable outcome.`
+
+In **Acceptance criteria evidence**, use the template table and report `Pass` or `Verified` alongside the actual test or manual evidence. A closing PR must cover every criterion. For each interim reference, verify at least one criterion and list the exact uncovered IDs in **Remaining acceptance criteria** using `- #N: AC-2, AC-3`. Use `- #N: none` when all are covered and the issue must stay open.
+
+Run the fixtures with `node --test scripts/validateIssueEvidence.test.mjs`. To validate actual PR metadata, run `node scripts/validateIssueEvidence.mjs [pull-request-event.json]` with `GITHUB_REPOSITORY` set to the base repository and `GITHUB_TOKEN` given Issues read access. In Actions the event path defaults to `GITHUB_EVENT_PATH`. Locally, use a JSON snapshot containing `pull_request.body` and `pull_request.base.repo.full_name`. The validator reads current issue data from GitHub. Reviewers verify the accuracy of test results and manual evidence. Event revalidation is tracked in #13. Manually linked closing issues in GitHub and closing references in commit or squash messages are outside the PR body check. The remaining merge-time controls are tracked in #22 and #23.
+
 ## Documentation
 
 - [MVP Requirements](./MVP.md)
