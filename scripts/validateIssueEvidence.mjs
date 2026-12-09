@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const REPOSITORY = /^[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i;
 const ISSUE_NUMBER = /^[1-9]\d*$/;
@@ -274,9 +275,15 @@ async function main() {
     process.stdout.write(`- #${issue.number}: ${issueCriteriaFingerprint(issue)}\n`);
     return;
   }
-  const eventPath = process.argv[2] ?? process.env.GITHUB_EVENT_PATH;
-  if (!eventPath || process.argv.length > 3) {
-    throw new Error('Usage: node scripts/validateIssueEvidence.mjs [pull-request-event.json]');
+  const { values, positionals } = parseArgs({
+    options: { strict: { type: 'boolean' } },
+    allowPositionals: true,
+  });
+  const eventPath = positionals[0] ?? process.env.GITHUB_EVENT_PATH;
+  if (!eventPath || positionals.length > 1) {
+    throw new Error(
+      'Usage: node scripts/validateIssueEvidence.mjs [--strict] [pull-request-event.json]',
+    );
   }
   const repository = process.env.GITHUB_REPOSITORY;
   const event = JSON.parse(await readFile(eventPath, 'utf8'));
@@ -290,6 +297,7 @@ async function main() {
     body: event.pull_request.body,
     repository,
     loadIssue: githubIssueLoader(repository, process.env.GITHUB_TOKEN),
+    requireRevisions: values.strict,
   });
   process.stdout.write('Issue linkage and evidence metadata passed. Review the actual evidence.\n');
 }

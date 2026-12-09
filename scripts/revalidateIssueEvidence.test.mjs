@@ -70,6 +70,24 @@ test('a PR body edit supersedes its successful status on the same SHA', async ()
   assert.deepEqual(publications, ['pending', 'success', 'pending', 'failure']);
 });
 
+test('an invalid PR title replaces a successful metadata status on the same SHA', async () => {
+  const { pull, publications, statuses, run, discover } = fixture();
+  await run(FIRST_HEAD);
+  assert.equal(statuses.get(FIRST_HEAD), 'success');
+
+  const previousTitle = pull.title;
+  pull.title = 'Revalidate issue evidence';
+  const heads = await discover('pull_request_target', {
+    action: 'edited',
+    changes: { title: { from: previousTitle } },
+    pull_request: pull,
+  });
+  assert.deepEqual(heads, [FIRST_HEAD]);
+  await assert.rejects(run(heads[0]), /PR #20: PR title .* invalid.*Conventional Commit/u);
+  assert.equal(statuses.get(FIRST_HEAD), 'failure');
+  assert.deepEqual(publications, ['pending', 'success', 'pending', 'failure']);
+});
+
 test('edited issue requirements invalidate success even when the AC ID is unchanged', async () => {
   const { issue, pull, pulls, publications, run, discover } = fixture();
   await run(FIRST_HEAD);
@@ -128,7 +146,7 @@ test('a metadata edit between snapshots prevents success even when both snapshot
   let reads = 0;
   await assert.rejects(
     run(FIRST_HEAD, {
-      listPulls: async () => [{ ...pull, title: `Title ${++reads}` }],
+      listPulls: async () => [{ ...pull, title: `ci: title ${++reads}` }],
     }),
     /changed during validation/,
   );

@@ -1,6 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
+import { validatePrTitle } from './validateGit.mjs';
 import {
   githubIssueLoader,
   linkedIssueNumbers,
@@ -56,6 +57,8 @@ async function validateSnapshot({ sha, repository, listPulls, loadIssue }) {
   const snapshot = [];
   for (const pull of pulls.sort((left, right) => left.number - right.number)) {
     if (pull.draft) throw new Error(`PR #${pull.number} is a draft.`);
+    const titleError = validatePrTitle(pull.title);
+    if (titleError) throw new Error(`PR #${pull.number}: ${titleError}`);
     await validateIssueEvidence({
       body: pull.body,
       repository,
