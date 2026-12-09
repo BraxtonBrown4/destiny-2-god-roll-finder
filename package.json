@@ -48,5 +48,29 @@
     "test": "jest",
     "test:ci": "jest --ci --runInBand --coverage"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@expo/fingerprint@0.22.0": {
+      "minimatch": "11.0.12"
+    },
+    "@jest/reporters@30.5.2": {
+      "glob": "14.0.9"
+    },
+    "jest-config@30.5.2": {
+      "glob": "14.0.9"
+    },
+    "jest-runtime@30.5.2": {
+      "glob": "14.0.9"
+    },
+    "babel-plugin-istanbul": {
+      "test-exclude": {
+        ".": "8.0.0",
+        "glob": "14.0.9",
+        "minimatch": "11.0.12"
+      }
+    }
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": false
+  }
 }
