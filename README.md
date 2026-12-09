@@ -65,11 +65,15 @@ npm run format:check
 npm run typecheck
 npm run lint
 npm run check:names
+npm run check:architecture
+node --test scripts/checkArchitecture.test.mjs
 node --test scripts/checkNames.test.mjs
 node scripts/verify-eslint.cjs
 ```
 
 Stage new files before running `npm run check:names` so Git includes their paths. The validator checks naming rules against tracked paths and reads relevant contents from the working tree. Colocate unit and component tests with their source, use `tests/integration/` for standalone integration suites, and use `tests/e2e/` for Maestro flows. See [Naming conventions](./CODING_STANDARDS.md#1-naming-conventions-approved) for exceptions and schema test usage.
+
+Stage new files before running `npm run check:architecture` too. See [Architecture enforcement](./CODING_STANDARDS.md#required-architecture-enforcement-approved) for the allowed imports and the route review checklist.
 
 Use `npm run lint:fix` to apply ESLint's automatic fixes. The fixture command checks that valid examples pass and that invalid examples trigger the expected rules.
 
