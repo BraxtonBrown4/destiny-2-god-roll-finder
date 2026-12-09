@@ -36,6 +36,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check:architecture": "node scripts/checkArchitecture.mjs",
     "check:names": "node scripts/checkNames.mjs",
     "check:git": "node scripts/validateGit.mjs"
   },
