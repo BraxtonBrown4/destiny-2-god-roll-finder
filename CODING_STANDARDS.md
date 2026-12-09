@@ -148,6 +148,25 @@ Required branch names: `<type>/<issue-number>-<short-kebab-description>`, e.g. `
 
 Each PR follows MVP section 9, including valid ticket linkage, AC-to-test/evidence mapping, passing required checks, and no direct pushes to `main`. Keep PRs focused; use interim references for partial work and close the ticket only when all AC are satisfied. Document bootstrap exceptions and any approved rule exceptions with rationale.
 
+### 6.1. Active repository protections
+
+The active [`Protect main` ruleset](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/rules/29073655) targets the default branch and enforces:
+
+- Pull requests before merging.
+- Prevention of branch deletion and force pushes on the default branch.
+- Linear commit history.
+- Resolution of all pull request conversations.
+- Squash merging only.
+- No bypass actors.
+
+Automatic deletion of merged development branches is enabled in repository settings (`delete_branch_on_merge: true`).
+
+During solo development, zero independent pull request approvals are required. All changes must still undergo review and applicable validation before merging.
+
+Required CI status checks and enforcement that the branch is current with `main` are temporarily pending implementation and enforcement under [issue #23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23). Until then, applicable established local validation checks must be completed and documented in each pull request.
+
+This temporary bootstrap limitation does not authorize bypassing existing repository protections.
+
 ## 7. Enforcement plan (free-first)
 
 | Standard | Proposed free check | Limit / review |
