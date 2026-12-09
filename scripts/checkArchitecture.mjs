@@ -5,7 +5,12 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const sourceExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/;
-const testName = /(?:^|\/)(?:__tests__|tests|e2e|integration)(?:\/)|\.(?:test|spec|e2e)(?:\.|$)/i;
+const colocatedTest = /\.test(?:\.(?:ios|android|native|web))?\.(?:[cm]?[jt]s|[jt]sx)$/;
+const routeTest = /\/(?:__tests__|tests|e2e|integration)\/|\.(?:test|spec|e2e)(?:\.|$)/i;
+
+function isTestFile(file) {
+  return file.startsWith('tests/') || colocatedTest.test(file);
+}
 const foundation = new Set(['utils', 'constants', 'theme', 'assets']);
 const allowed = {
   app: ['components', 'hooks', 'features', 'foundation'],
@@ -80,7 +85,7 @@ function validateImport(from, target) {
   const importer = sourceLayer(from);
   const destination = sourceLayer(target);
 
-  if (testName.test(target)) {
+  if (isTestFile(target)) {
     return `Production modules cannot import test files (${target}).`;
   }
   if (!allowed[importer].includes(destination)) {
@@ -151,12 +156,12 @@ export function validateArchitecture(files, readText, { root, compilerOptions })
   const tracked = new Set(files);
 
   for (const file of tracked) {
-    if (file.startsWith('src/app/') && testName.test(file)) {
+    if (file.startsWith('src/app/') && routeTest.test(file)) {
       errors.add(
         `${file}: Move tests outside src/app so Expo Router does not load them as routes.`,
       );
     }
-    if (!file.startsWith('src/') || !sourceExtension.test(file) || testName.test(file)) continue;
+    if (!file.startsWith('src/') || !sourceExtension.test(file) || isTestFile(file)) continue;
 
     const layer = sourceLayer(file);
     if (!Object.hasOwn(allowed, layer) || (layer === 'features' && file.split('/').length < 4)) {

@@ -99,6 +99,36 @@ test('finds cycles through aliases, re-exports, literal dynamic imports and requ
   ]);
 });
 
+test('checks production modules in folders with test-like names', () => {
+  const files = {
+    'src/services/messages.ts': "import './integration/client';",
+    'src/services/integration/client.ts': "import '../../repositories/e2e/message';",
+    'src/repositories/e2e/message.ts': '',
+    'src/components/Message.tsx': '',
+    'src/services/integration/client.test.ts': "import './client';",
+  };
+  assert.deepEqual(validate(files), []);
+
+  files['src/services/integration/client.ts'] =
+    "import '../../components/Message'; import '../messages';";
+  assert.deepEqual(validate(files), [
+    'src/services/integration/client.ts:1: The services layer cannot import src/components/Message.tsx.',
+    'Import cycle: src/services/messages.ts -> src/services/integration/client.ts -> src/services/messages.ts.',
+  ]);
+});
+
+test('keeps mutually exclusive platform resolution paths out of the same cycle', () => {
+  assert.deepEqual(
+    validate({
+      'src/services/client.ios.ts': "import './transport';",
+      'src/services/client.android.ts': '',
+      'src/services/transport.ios.ts': '',
+      'src/services/transport.android.ts': "import './client';",
+    }),
+    [],
+  );
+});
+
 test('checks native and web variants, including type-only dependencies', () => {
   const errors = validate({
     'src/services/message.ts': "import './reader';",
