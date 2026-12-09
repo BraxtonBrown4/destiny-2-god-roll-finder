@@ -28,6 +28,36 @@ npx expo start
 
 Scan the generated QR code to open the application in Expo Go.
 
+## Ticket worktree workflow
+
+Use Git, the pinned Node.js version, and GitHub CLI signed in to `github.com` with write access to [Project 9](https://github.com/users/BraxtonBrown4/projects/9). Run start and finish from the clean checkout on `main`. Run status from any checkout of this repository. The commands use GitHub CLI authentication and run locally at no additional cost.
+
+For an open issue assigned to your GitHub account and marked **Ready**, run the start command with its issue number, ticket branch and a new worktree path. The parent directory must exist. For example:
+
+```bash
+npm run dev:start -- 42 feat/42-weapon-search ../god-roll-42
+```
+
+Start fetches `origin/main`, creates and locks the isolated worktree, then verifies the project move to **In progress**. It leaves local `main` at its current commit. Open the printed worktree path for the ticket session and use `nvm use` and `npm ci` there as needed. If the project write or its verification fails after creation, the command prints the retained worktree path. Check the issue and board before retrying.
+
+After the selected pull request has squash merged, end all sessions using its worktree and check for local changes. Preserve anything needed outside the ticket worktree, including ignored files such as `.env.local`, dependencies, or Expo caches. Unlock the worktree explicitly, then pass the merged **PR number** and the exact registered path to finish.
+
+```bash
+git worktree unlock ../god-roll-42
+npm run dev:finish -- 123 feat/42-weapon-search ../god-roll-42 --confirm-inactive
+```
+
+Finish verifies the selected same-repository PR targeted `main`, its merged head is the exact local branch tip, and its squash commit is reachable from freshly fetched `origin/main`. It fast-forwards clean local `main` when possible and removes only the verified local worktree and branch. Locked, dirty and ambiguous worktrees are refused. The confirmation records that you ended all sessions. The helper can check Git locks and in-progress operations and relies on your confirmation for external editors and agent sessions. If cleanup stops partway through, inspect the worktree and branch before trying again.
+
+Use explicit status changes on open assigned issues. **Ready** is allowed from **Backlog** or **Blocked**. **Blocked** is allowed from **Ready** or **In progress**. The commands leave issue closure and the **Done** status to the reviewed merge workflow.
+
+```bash
+npm run dev:status -- 42 Ready
+npm run dev:status -- 42 Blocked
+```
+
+Run the disposable Git and mocked GitHub integration tests with `node --test scripts/devWorkflow.test.mjs`.
+
 ## Local Validation
 
 ```bash

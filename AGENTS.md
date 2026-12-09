@@ -24,6 +24,7 @@
   ```
 
   Substitute the assigned issue's branch and directory; do not execute the example for an existing branch. Install dependencies only as needed for that worktree. Do not switch, reset, clean or delete another active worktree or branch. Do not overwrite uncommitted changes.
+- For routine local worktree setup, verified post-merge cleanup, and project status changes, use the [ticket workflow commands](README.md#ticket-worktree-workflow).
 - The existing optional Codex Cloud environment named `destiny-2-god-roll-finder` provides another isolated workspace. Its instructions supplement these repository requirements; it is not required and this chat cannot submit tasks to it directly.
 - Before review and again if the base changes before merge, incorporate current main using an agreed safe Git strategy and rerun affected checks. Do not force push or resolve conflicting concurrent edits without coordination. Merge one PR at a time.
 
