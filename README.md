@@ -75,6 +75,21 @@ Use `npm run lint:fix` to apply ESLint's automatic fixes. The fixture command ch
 
 Run `npm run format` to apply the shared Prettier settings. Use an EditorConfig-aware editor for consistent whitespace. Prettier skips the npm-generated lockfile and respects `.gitignore` for dependencies and generated Expo output.
 
+### Git conventions
+
+From a ticket branch, fetch the target branch and run the Git checks with Node.js and Git. Substitute your PR title and proposed squash subject for the examples.
+
+```bash
+git fetch origin main
+npm run check:git -- branch "$(git branch --show-current)"
+npm run check:git -- commits origin/main HEAD
+npm run check:git -- title 'chore(git): validate Git metadata'
+npm run check:git -- squash 'chore(git): validate Git metadata (#123)'
+node --test scripts/validateGit.test.mjs
+```
+
+Use a checkout with full Git history. The commit check reports each invalid subject with its commit ID and exits with status 1 if any fail. See [Git conventions](./CODING_STANDARDS.md#6-git-and-pull-requests-approved-enforcement-pending) for the accepted formats and generated metadata policy.
+
 ## Documentation
 
 - [MVP Requirements](./MVP.md)
