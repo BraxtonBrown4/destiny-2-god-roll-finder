@@ -9,7 +9,10 @@
 
 ## Isolated parallel work
 
-- Start with at most two active implementation lanes across all agents. Choose independent issues only after reviewing their dependencies and likely changed files. Keep shared configuration, dependency lockfiles, database schema and common interfaces under one active writer at a time. Coordinate documentation changes too.
+- Start with at most two concurrent top-level Codex implementation sessions, in addition to ChatGPT coordinating, reviewing and handling non-conflicting GitHub changes. This is a project policy, not a product limit. Increase concurrency with owner agreement when enough independent tickets are ready and usage and review capacity permit.
+- Allow Codex to spawn specialized subagents when beneficial, particularly for independent research, testing and review. The parent session remains responsible for scope, coordinating any edits and verifying results. Subagents do not create additional independent ticket lanes without coordination.
+- Choose independent issues only after reviewing their dependencies and likely changed files. Never allow concurrent agents or subagents to modify the same shared files without coordination. Keep shared configuration, dependency lockfiles, database schema, common interfaces and documentation under one active writer at a time.
+- Use included Codex usage only. Parallel sessions and subagents can consume the allowance faster. Check remaining usage (for example, CLI `/status`) and reduce concurrency or pause new work near the limit. Do not switch to paid API usage, buy credits, or enable additional spending without explicit owner approval.
 - One issue per development branch and isolated working directory. Follow `<type>/<issue-number>-<short-kebab-description>` and Conventional Commits. Never commit or push directly to `main`.
 - For parallel local work, use a separate Git worktree from current `origin/main`. For example, from the primary repository, after confirming the branch name and directory are unused:
 
