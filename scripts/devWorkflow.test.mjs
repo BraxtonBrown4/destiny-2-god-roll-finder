@@ -52,12 +52,14 @@ function initialState(worktreePath, status = 'Ready') {
           closed: false,
           viewerCanUpdate: true,
           fields: {
-            nodes: [{
-              __typename: 'ProjectV2SingleSelectField',
-              id: fieldId,
-              name: 'Status',
-              options,
-            }],
+            nodes: [
+              {
+                __typename: 'ProjectV2SingleSelectField',
+                id: fieldId,
+                name: 'Status',
+                options,
+              },
+            ],
             pageInfo: { hasNextPage: false },
           },
         },
@@ -75,18 +77,20 @@ function initialState(worktreePath, status = 'Ready') {
             pageInfo: { hasNextPage: false },
           },
           projectItems: {
-            nodes: [{
-              id: 'PVTI_fixture_42',
-              isArchived: false,
-              type: 'ISSUE',
-              project: { id: projectId },
-              content: { __typename: 'Issue', id: issueId, repository: { id: repositoryId } },
-              fieldValueByName: {
-                name: status,
-                optionId: options.find(({ name }) => status === name).id,
-                field: { id: fieldId },
+            nodes: [
+              {
+                id: 'PVTI_fixture_42',
+                isArchived: false,
+                type: 'ISSUE',
+                project: { id: projectId },
+                content: { __typename: 'Issue', id: issueId, repository: { id: repositoryId } },
+                fieldValueByName: {
+                  name: status,
+                  optionId: options.find(({ name }) => status === name).id,
+                  field: { id: fieldId },
+                },
               },
-            }],
+            ],
             pageInfo: { hasNextPage: false },
           },
         },
@@ -122,7 +126,8 @@ function fixture(t) {
   writeFileSync(logPath, '');
   const setState = (state) => writeFileSync(statePath, JSON.stringify(state));
   const state = () => JSON.parse(readFileSync(statePath, 'utf8'));
-  const calls = () => readFileSync(logPath, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
+  const calls = () =>
+    readFileSync(logPath, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
   setState(initialState(worktree));
   git(directory, env, 'init', '--bare', '--initial-branch=main', remote);
   git(directory, env, 'clone', pathToFileURL(remote).href, maintainer);
@@ -142,7 +147,11 @@ function fixture(t) {
   git(root, env, 'remote', 'set-url', 'origin', origin);
   git(root, env, 'config', `url.${pathToFileURL(remote).href}.insteadOf`, origin);
   const command = (...args) => {
-    const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, env, encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [cli, ...args], {
+      cwd: root,
+      env,
+      encoding: 'utf8',
+    });
     assert.ifError(result.error);
     return { ...result, output: result.stdout + result.stderr };
   };
@@ -159,8 +168,20 @@ function fixture(t) {
   const start = () => command('start', '80', ticketBranch, worktree);
   const finish = () => command('finish', '83', ticketBranch, worktree, '--confirm-inactive');
   return {
-    directory, root, worktree, maintainer, state, setState, calls, command, gitAt, head,
-    branchExists, advanceMain, start, finish,
+    directory,
+    root,
+    worktree,
+    maintainer,
+    state,
+    setState,
+    calls,
+    command,
+    gitAt,
+    head,
+    branchExists,
+    advanceMain,
+    start,
+    finish,
   };
 }
 
@@ -308,10 +329,12 @@ test('status refuses invalid targets, unassigned and closed issues, and missing 
   f.setState(state);
   refused(f.command('status', '80', 'Blocked'), /exactly one item.*found 2/);
 
-  issue.projectItems.nodes = [{
-    ...item,
-    content: { ...item.content, repository: { id: 'another-repository' } },
-  }];
+  issue.projectItems.nodes = [
+    {
+      ...item,
+      content: { ...item.content, repository: { id: 'another-repository' } },
+    },
+  ];
   f.setState(state);
   refused(f.command('status', '80', 'Blocked'), /reference the verified issue/);
 
@@ -357,7 +380,10 @@ test('finish refuses missing confirmation, another path, locked, untracked, and 
     assert.equal(f.head(f.worktree), f.ticketTip);
     assert.equal(f.branchExists(), true);
   };
-  refused(f.command('finish', '83', ticketBranch, f.worktree), /requires explicit --confirm-inactive/);
+  refused(
+    f.command('finish', '83', ticketBranch, f.worktree),
+    /requires explicit --confirm-inactive/,
+  );
   refused(
     f.command('finish', '83', ticketBranch, f.root, '--confirm-inactive'),
     /requested path does not match/,

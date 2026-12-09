@@ -6,26 +6,26 @@
 
 ## 1. Naming conventions (approved)
 
-| Category | Convention | Example |
-|---|---|---|
-| Variables and functions | camelCase | `weaponName`, `getWeaponByHash()` |
-| Booleans | Descriptive camelCase, typically `is`, `has`, `can`, `should` | `isLoading`, `hasUpdate` |
-| Types and interfaces | PascalCase | `Weapon`, `ManifestResponse` |
-| Components and classes | PascalCase | `WeaponDetails`, `ManifestService` |
-| Module-level immutable configuration constants | UPPER_SNAKE_CASE | `BUNGIE_BASE_URL` |
-| Custom hooks | camelCase with `use` prefix | `useWeaponSearch()` |
-| Event handlers / callback props | `handle` / `on` prefix | `handleSearch`, `onSearch` |
-| Owned SQLite tables | plural snake_case | `weapon_perks` |
-| Owned SQLite columns and indexes | snake_case; indexes `idx_<table>_<columns>` | `weapon_hash`, `idx_weapons_name` |
-| Environment variables | UPPER_SNAKE_CASE | `BUNGIE_API_KEY` |
-| Components | PascalCase `.tsx` | `WeaponCard.tsx` |
-| Non-component TypeScript modules | camelCase `.ts` | `manifestService.ts`, `weaponRepository.ts` |
-| Hooks | camelCase `.ts` | `useWeaponSearch.ts` |
-| Tests | Match source basename with `.test` | `WeaponCard.test.tsx` |
-| Feature directories | kebab-case | `god-roll-finder/` |
-| Static routes | kebab-case | `weapon-search.tsx` |
-| Project documentation | UPPER_SNAKE_CASE | `CODING_STANDARDS.md` |
-| Owned static image assets | kebab-case | `solar-icon.png` |
+| Category                                       | Convention                                                    | Example                                     |
+| ---------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------- |
+| Variables and functions                        | camelCase                                                     | `weaponName`, `getWeaponByHash()`           |
+| Booleans                                       | Descriptive camelCase, typically `is`, `has`, `can`, `should` | `isLoading`, `hasUpdate`                    |
+| Types and interfaces                           | PascalCase                                                    | `Weapon`, `ManifestResponse`                |
+| Components and classes                         | PascalCase                                                    | `WeaponDetails`, `ManifestService`          |
+| Module-level immutable configuration constants | UPPER_SNAKE_CASE                                              | `BUNGIE_BASE_URL`                           |
+| Custom hooks                                   | camelCase with `use` prefix                                   | `useWeaponSearch()`                         |
+| Event handlers / callback props                | `handle` / `on` prefix                                        | `handleSearch`, `onSearch`                  |
+| Owned SQLite tables                            | plural snake_case                                             | `weapon_perks`                              |
+| Owned SQLite columns and indexes               | snake_case; indexes `idx_<table>_<columns>`                   | `weapon_hash`, `idx_weapons_name`           |
+| Environment variables                          | UPPER_SNAKE_CASE                                              | `BUNGIE_API_KEY`                            |
+| Components                                     | PascalCase `.tsx`                                             | `WeaponCard.tsx`                            |
+| Non-component TypeScript modules               | camelCase `.ts`                                               | `manifestService.ts`, `weaponRepository.ts` |
+| Hooks                                          | camelCase `.ts`                                               | `useWeaponSearch.ts`                        |
+| Tests                                          | Match source basename with `.test`                            | `WeaponCard.test.tsx`                       |
+| Feature directories                            | kebab-case                                                    | `god-roll-finder/`                          |
+| Static routes                                  | kebab-case                                                    | `weapon-search.tsx`                         |
+| Project documentation                          | UPPER_SNAKE_CASE                                              | `CODING_STANDARDS.md`                       |
+| Owned static image assets                      | kebab-case                                                    | `solar-icon.png`                            |
 
 Prefer full, meaningful names. Avoid unexplained abbreviations, Hungarian notation and misleading names. Use plural names for collections. Preserve external Bungie fields and framework-required names at their boundaries; map external data into our own conventions. Expo Router special filenames and dynamic route parameters (e.g. `_layout.tsx`, `index.tsx`, `[weaponHash].tsx`), platform suffixes, package/config files, generated files and external downloaded artwork names are exceptions. Do not rename third-party data merely to satisfy linting.
 
@@ -60,10 +60,10 @@ Run `npm run lint` for the Expo ESLint rules and TypeScript-aware checks, and `n
 
 As of December 9, 2026, ESLint 10 is the maintained upstream line. Expo `58.1.2` recommends `eslint-config-expo@~58.0.4`. The released preset `58.0.4` declares an ESLint peer of `>=8.10`, and two of its dependencies limit the effective range to ESLint 9. The project pins `9.39.5`, the final ESLint 9 release, which reached end of life on August 6, 2026. These lint tools run locally at no additional cost. [ESLint version support](https://eslint.org/version-support/)
 
-| Plugin | Expo preset range | Locked version | Highest ESLint peer range |
-|---|---|---|---|
-| `eslint-plugin-react` | `^7.37.3` | `7.37.5` | `^9.7` |
-| `eslint-plugin-import` | `^2.30.0` | `2.32.0` | `^9` |
+| Plugin                 | Expo preset range | Locked version | Highest ESLint peer range |
+| ---------------------- | ----------------- | -------------- | ------------------------- |
+| `eslint-plugin-react`  | `^7.37.3`         | `7.37.5`       | `^9.7`                    |
+| `eslint-plugin-import` | `^2.30.0`         | `2.32.0`       | `^9`                      |
 
 An isolated npm dry run with strict peer checks rejected `eslint@10.16.0` with `ERESOLVE`. Expo also reports that `react/display-name` fails at runtime because the React plugin uses `context.getFilename()`, which ESLint 10 removed. Expo narrowed the preset's peer declaration to `>=8.10 <10` upstream to surface the conflict during installation. The locked React Hooks, typescript-eslint, and ESLint comments packages already declare ESLint 10 support. [Expo compatibility report](https://github.com/expo/expo/issues/53642) · [Expo peer range correction](https://github.com/expo/expo/pull/53661)
 
@@ -188,20 +188,20 @@ This temporary bootstrap limitation does not authorize bypassing existing reposi
 
 ## 7. Enforcement plan (free-first)
 
-| Standard | Proposed free check | Limit / review |
-|---|---|---|
-| TypeScript/React conventions, hooks, unused variables | ESLint + Expo config; TypeScript-aware rules and targeted naming rules | Configure exceptions and test rules; semantic naming remains review |
-| File/folder names | Small Node script scanning tracked source paths | Route/config/generated/platform exceptions required |
-| Static type checking | `tsc --noEmit` via `npm run typecheck` | Strict mode; external data still requires runtime validation |
-| Formatting | Prettier `--check` | Enforce agreed settings |
-| Imports and architecture | ESLint restrictions, optional boundary/cycle check | Review overall design; avoid expensive tooling without need |
-| Branch / PR title | Node validator / commitlint | Apply to feature PRs, not generated/bot branches; validate squash format |
-| AC/issue linkage | Custom GitHub Actions validation | Cannot prove arbitrary natural-language criteria |
-| Tests/coverage | Jest, jest-expo, RNTL and real SQLite/native tests where appropriate | Initial 80% new-code coverage target approved; verify measurement during bootstrap |
-| UI end-to-end and compatibility | Local Maestro or equivalent, simulator runs, Expo dependency checks, documented device matrix | Verify runner support and quotas; physical checks require evidence |
-| Static analysis | SonarQube Cloud free plan if supported; ESLint SonarJS + duplication checker fallback | Verify plan quotas/PR analysis; no paid upgrade without approval |
-| Dependency/secret checks | npm audit, Dependabot, Gitleaks CLI | Document reviewed exceptions; avoid blanket ignoring failures |
-| Manual device/UX/architecture verification | PR evidence and review | Cannot be fully automated |
+| Standard                                              | Proposed free check                                                                           | Limit / review                                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| TypeScript/React conventions, hooks, unused variables | ESLint + Expo config; TypeScript-aware rules and targeted naming rules                        | Configure exceptions and test rules; semantic naming remains review                |
+| File/folder names                                     | Small Node script scanning tracked source paths                                               | Route/config/generated/platform exceptions required                                |
+| Static type checking                                  | `tsc --noEmit` via `npm run typecheck`                                                        | Strict mode; external data still requires runtime validation                       |
+| Formatting                                            | Prettier `--check`                                                                            | Enforce agreed settings                                                            |
+| Imports and architecture                              | ESLint restrictions, optional boundary/cycle check                                            | Review overall design; avoid expensive tooling without need                        |
+| Branch / PR title                                     | Node validator / commitlint                                                                   | Apply to feature PRs, not generated/bot branches; validate squash format           |
+| AC/issue linkage                                      | Custom GitHub Actions validation                                                              | Cannot prove arbitrary natural-language criteria                                   |
+| Tests/coverage                                        | Jest, jest-expo, RNTL and real SQLite/native tests where appropriate                          | Initial 80% new-code coverage target approved; verify measurement during bootstrap |
+| UI end-to-end and compatibility                       | Local Maestro or equivalent, simulator runs, Expo dependency checks, documented device matrix | Verify runner support and quotas; physical checks require evidence                 |
+| Static analysis                                       | SonarQube Cloud free plan if supported; ESLint SonarJS + duplication checker fallback         | Verify plan quotas/PR analysis; no paid upgrade without approval                   |
+| Dependency/secret checks                              | npm audit, Dependabot, Gitleaks CLI                                                           | Document reviewed exceptions; avoid blanket ignoring failures                      |
+| Manual device/UX/architecture verification            | PR evidence and review                                                                        | Cannot be fully automated                                                          |
 
 Proposed scripts: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run check:names`, `npm run test:ci` and aggregate `npm run validate`. Use `npm ci` on CI with a committed lockfile and agreed Node version. Prefer reproducible local checks that also run in Actions. Optional pre-commit hooks are convenience, not security or merge enforcement. Require applicable stable CI checks in GitHub rulesets as defined in MVP; demonstrate failing and passing examples. GitHub Free public repo supports hard merge gates; private Free does not provide equivalent native protection. The project repository has been created as public; configure and verify protections during bootstrap. No paid service without approval. For every adopted capability without a free equivalent, document cost and limits as required by MVP section 10.
 
@@ -223,15 +223,15 @@ Version this approved document in Git alongside `MVP.md` and reference it from i
 
 Maintain documentation in Git alongside the implementation; update it in the same PR when affected. Prefer concise, accurate documentation over duplicating source code.
 
-| Document | Purpose |
-|---|---|
-| `README.md` | Project overview, setup, pinned prerequisites, run/test commands and troubleshooting |
-| `MVP.md` | Approved product scope, stretch goals and Definition of Done |
-| `CODING_STANDARDS.md` | Approved engineering conventions and required checks |
-| `ARCHITECTURE.md` | Major layers, dependency direction, data flow and database overview |
-| `TESTING.md` | Test commands, fixtures, coverage, test categories and compatibility matrix (or link to matrix) |
-| `CHANGELOG.md` | User-facing changes organized by release |
-| `.env.example` | Configuration names with safe placeholder values only |
+| Document              | Purpose                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| `README.md`           | Project overview, setup, pinned prerequisites, run/test commands and troubleshooting            |
+| `MVP.md`              | Approved product scope, stretch goals and Definition of Done                                    |
+| `CODING_STANDARDS.md` | Approved engineering conventions and required checks                                            |
+| `ARCHITECTURE.md`     | Major layers, dependency direction, data flow and database overview                             |
+| `TESTING.md`          | Test commands, fixtures, coverage, test categories and compatibility matrix (or link to matrix) |
+| `CHANGELOG.md`        | User-facing changes organized by release                                                        |
+| `.env.example`        | Configuration names with safe placeholder values only                                           |
 
 - Use JSDoc for public/shared interfaces and non-obvious data contracts, parameters, return values and errors; avoid repeating information already expressed by TypeScript types; avoid redundant comments and mandatory comments on trivial code. Explain why complex logic exists, particularly Manifest extraction, perk matching and schema migrations.
 - Issue acceptance criteria must be testable; PRs link the issue and map each AC to test or manual evidence. Record any required documentation updates or explain why none are necessary. Change approved MVP scope only with explicit approval.

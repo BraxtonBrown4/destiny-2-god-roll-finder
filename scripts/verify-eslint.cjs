@@ -38,7 +38,11 @@ async function verifyEslint() {
     assert.ok(!message.fatal && message.severity === 2, message.message);
     actualErrors[message.ruleId] = (actualErrors[message.ruleId] ?? 0) + 1;
   }
-  assert.deepEqual(actualErrors, expectedErrors, 'The invalid fixture should fail the expected rules');
+  assert.deepEqual(
+    actualErrors,
+    expectedErrors,
+    'The invalid fixture should fail the expected rules',
+  );
 
   for (const filePath of ['src/utils/logger.ts', 'scripts/verify-eslint.cjs']) {
     const config = await eslint.calculateConfigForFile(filePath);
@@ -51,7 +55,7 @@ async function verifyEslint() {
   }
   console.log(
     `ESLint fixtures passed. Valid fixture clean, ${invalidResult.errorCount} expected errors, ` +
-      'and both console exceptions scoped to their exact paths.'
+      'and both console exceptions scoped to their exact paths.',
   );
 }
 

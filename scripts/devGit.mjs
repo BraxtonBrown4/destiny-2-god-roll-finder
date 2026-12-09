@@ -3,7 +3,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 
 const mainRef = 'refs/heads/main';
 const originMainRef = 'refs/remotes/origin/main';
-const repositoryUrl = /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)BraxtonBrown4\/destiny-2-god-roll-finder(?:\.git)?\/?$/i;
+const repositoryUrl =
+  /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)BraxtonBrown4\/destiny-2-god-roll-finder(?:\.git)?\/?$/i;
 const operationMarkers = [
   'MERGE_HEAD',
   'CHERRY_PICK_HEAD',
@@ -54,7 +55,9 @@ export function requireRepository(runGit) {
   const urls = runGit(['config', '--null', '--get-all', 'remote.origin.url']).split('\0');
   if (urls.at(-1) === '') urls.pop();
   if (urls.length !== 1 || !repositoryUrl.test(urls[0])) {
-    throw new Error('Run this command in a checkout with a single GitHub origin for BraxtonBrown4/destiny-2-god-roll-finder.');
+    throw new Error(
+      'Run this command in a checkout with a single GitHub origin for BraxtonBrown4/destiny-2-god-roll-finder.',
+    );
   }
 }
 
@@ -63,12 +66,14 @@ export function worktrees(runGit, cwd) {
     .split('\0\0')
     .filter(Boolean)
     .map((record) => {
-      const fields = new Map(record.split('\0').map((field) => {
-        const separator = field.indexOf(' ');
-        return separator < 0
-          ? [field, '']
-          : [field.slice(0, separator), field.slice(separator + 1)];
-      }));
+      const fields = new Map(
+        record.split('\0').map((field) => {
+          const separator = field.indexOf(' ');
+          return separator < 0
+            ? [field, '']
+            : [field.slice(0, separator), field.slice(separator + 1)];
+        }),
+      );
       const path = fields.get('worktree');
       if (!path || !isAbsolute(path)) throw new Error('Git returned an invalid worktree path.');
       return {
@@ -109,7 +114,14 @@ export function requireCleanWorktree(runGit, path, { includeIgnored = false } = 
   if (operationMarkers.some((marker) => exists(join(gitDir, marker)))) {
     throw new Error(`A Git operation is in progress in ${path}.`);
   }
-  const args = ['--no-optional-locks', 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none'];
+  const args = [
+    '--no-optional-locks',
+    'status',
+    '--porcelain=v1',
+    '-z',
+    '--untracked-files=all',
+    '--ignore-submodules=none',
+  ];
   if (includeIgnored) args.push('--ignored=matching');
   if (runGit(args, path)) {
     const detail = includeIgnored ? ' Move or remove ignored files too.' : '';
@@ -119,7 +131,8 @@ export function requireCleanWorktree(runGit, path, { includeIgnored = false } = 
 
 export function newWorktreePath(runGit, root, requestedPath) {
   const destination = resolve(root, requestedPath);
-  if (exists(destination)) throw new Error(`The worktree destination already exists: ${destination}`);
+  if (exists(destination))
+    throw new Error(`The worktree destination already exists: ${destination}`);
   const path = join(realpathSync(dirname(destination)), basename(destination));
   if (worktrees(runGit, root).some((worktree) => overlaps(path, canonicalPath(worktree.path)))) {
     throw new Error(`The destination overlaps a registered worktree: ${path}`);
@@ -136,15 +149,23 @@ export function requireTicketWorktree(runGit, root, branch, requestedPath, expec
   const [ticket] = candidates;
   const path = checkedOutPath(runGit, ticket);
   if (requestedPath && resolve(root, requestedPath) !== path) {
-    throw new Error(`The requested path does not match the registered worktree for ${branch}: ${path}`);
+    throw new Error(
+      `The requested path does not match the registered worktree for ${branch}: ${path}`,
+    );
   }
-  if (overlaps(root, path) || registered.some((worktree) => (
-    worktree !== ticket && overlaps(path, canonicalPath(worktree.path))
-  ))) {
+  if (
+    overlaps(root, path) ||
+    registered.some(
+      (worktree) => worktree !== ticket && overlaps(path, canonicalPath(worktree.path)),
+    )
+  ) {
     throw new Error(`The ticket worktree overlaps another registered worktree: ${path}`);
   }
   const gitCommonDirArgs = ['rev-parse', '--path-format=absolute', '--git-common-dir'];
-  if (resolvedGitPath(runGit, gitCommonDirArgs, path) !== resolvedGitPath(runGit, gitCommonDirArgs, root)) {
+  if (
+    resolvedGitPath(runGit, gitCommonDirArgs, path) !==
+    resolvedGitPath(runGit, gitCommonDirArgs, root)
+  ) {
     throw new Error(`The ticket worktree belongs to another repository: ${path}`);
   }
   const head = runGit(['rev-parse', '--verify', 'HEAD'], path).trim();
@@ -155,10 +176,18 @@ export function requireTicketWorktree(runGit, root, branch, requestedPath, expec
 }
 
 export function fetchMain(runGit, root) {
-  runGit([
-    'fetch', '--no-tags', '--no-prune', '--no-write-fetch-head', '--no-recurse-submodules',
-    'origin', `${mainRef}:${originMainRef}`,
-  ], root);
+  runGit(
+    [
+      'fetch',
+      '--no-tags',
+      '--no-prune',
+      '--no-write-fetch-head',
+      '--no-recurse-submodules',
+      'origin',
+      `${mainRef}:${originMainRef}`,
+    ],
+    root,
+  );
   return runGit(['rev-parse', '--verify', originMainRef], root).trim();
 }
 
@@ -166,15 +195,23 @@ export function requireFastForward(runGit, root, target) {
   try {
     runGit(['merge-base', '--is-ancestor', mainRef, target], root);
   } catch (error) {
-    throw new Error('Local main cannot be fast-forwarded to the fetched origin/main.', { cause: error });
+    throw new Error('Local main cannot be fast-forwarded to the fetched origin/main.', {
+      cause: error,
+    });
   }
 }
 
 export function requireUnusedBranch(runGit, root, branch) {
   const ref = `refs/heads/${branch}`;
   runGit(['check-ref-format', ref], root);
-  const localRefs = runGit(['for-each-ref', '--format=%(refname)', 'refs/heads/'], root).split('\n');
-  if (localRefs.some((name) => name === ref || name.startsWith(`${ref}/`) || ref.startsWith(`${name}/`))) {
+  const localRefs = runGit(['for-each-ref', '--format=%(refname)', 'refs/heads/'], root).split(
+    '\n',
+  );
+  if (
+    localRefs.some(
+      (name) => name === ref || name.startsWith(`${ref}/`) || ref.startsWith(`${name}/`),
+    )
+  ) {
     throw new Error(`A local branch already occupies the name ${branch}.`);
   }
   if (runGit(['ls-remote', '--heads', 'origin', ref], root).trim()) {

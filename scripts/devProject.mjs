@@ -68,8 +68,11 @@ function sameName(first, second) {
 }
 
 function completeNodes(connection, label) {
-  if (connection?.pageInfo?.hasNextPage !== false || !Array.isArray(connection.nodes) ||
-    connection.nodes.some((node) => !node)) {
+  if (
+    connection?.pageInfo?.hasNextPage !== false ||
+    !Array.isArray(connection.nodes) ||
+    connection.nodes.some((node) => !node)
+  ) {
     throw new Error(`Cannot verify all ${label} because GitHub returned incomplete data.`);
   }
   return connection.nodes;
@@ -80,26 +83,50 @@ export function readProjectIssue(runGh, issueNumber) {
     throw new Error('Supply a valid GitHub issue number.');
   }
   const result = runGh([
-    'api', 'graphql', '--hostname', 'github.com', '-f', `query=${ticketQuery}`,
-    '-f', `owner=${owner}`, '-f', `repo=${repo}`,
-    '-F', `project=${projectNumber}`, '-F', `issue=${issueNumber}`,
+    'api',
+    'graphql',
+    '--hostname',
+    'github.com',
+    '-f',
+    `query=${ticketQuery}`,
+    '-f',
+    `owner=${owner}`,
+    '-f',
+    `repo=${repo}`,
+    '-F',
+    `project=${projectNumber}`,
+    '-F',
+    `issue=${issueNumber}`,
   ]);
   if (!result?.data || result.errors?.length) {
-    throw new Error('Cannot read the project and issue. Check GitHub CLI authentication and project access.');
+    throw new Error(
+      'Cannot read the project and issue. Check GitHub CLI authentication and project access.',
+    );
   }
   const { viewer, user, repository: issueRepository } = result.data;
   const project = user?.projectV2;
   if (!present(viewer?.login)) {
     throw new Error('Cannot verify the authenticated GitHub CLI account.');
   }
-  if (!sameName(user?.login, owner) || !present(project?.id) || project.number !== projectNumber ||
-    project.closed !== false || project.viewerCanUpdate !== true) {
-    throw new Error(`The authenticated account needs write access to open project ${owner}/projects/${projectNumber}.`);
+  if (
+    !sameName(user?.login, owner) ||
+    !present(project?.id) ||
+    project.number !== projectNumber ||
+    project.closed !== false ||
+    project.viewerCanUpdate !== true
+  ) {
+    throw new Error(
+      `The authenticated account needs write access to open project ${owner}/projects/${projectNumber}.`,
+    );
   }
   const issue = issueRepository?.issue;
-  if (!present(issueRepository?.id) || !sameName(issueRepository.nameWithOwner, repository) ||
-    !present(issue?.id) || issue.number !== issueNumber ||
-    !sameName(issue.url, `https://github.com/${repository}/issues/${issueNumber}`)) {
+  if (
+    !present(issueRepository?.id) ||
+    !sameName(issueRepository.nameWithOwner, repository) ||
+    !present(issue?.id) ||
+    issue.number !== issueNumber ||
+    !sameName(issue.url, `https://github.com/${repository}/issues/${issueNumber}`)
+  ) {
     throw new Error(`Cannot verify issue #${issueNumber} in ${repository}.`);
   }
   if (issue.state !== 'OPEN') {
@@ -107,37 +134,61 @@ export function readProjectIssue(runGh, issueNumber) {
   }
   const assignees = completeNodes(issue.assignees, 'issue assignees');
   if (!assignees.some(({ login }) => sameName(login, viewer.login))) {
-    throw new Error(`Issue #${issueNumber} must be assigned to the authenticated account ${viewer.login}.`);
+    throw new Error(
+      `Issue #${issueNumber} must be assigned to the authenticated account ${viewer.login}.`,
+    );
   }
 
-  const fields = completeNodes(project.fields, 'project fields').filter(({ name }) => name === 'Status');
+  const fields = completeNodes(project.fields, 'project fields').filter(
+    ({ name }) => name === 'Status',
+  );
   const [statusField] = fields;
-  if (fields.length !== 1 || statusField.__typename !== 'ProjectV2SingleSelectField' ||
-    !present(statusField.id) || !Array.isArray(statusField.options) ||
-    statusField.options.some((option) => !present(option?.id) || !present(option.name))) {
+  if (
+    fields.length !== 1 ||
+    statusField.__typename !== 'ProjectV2SingleSelectField' ||
+    !present(statusField.id) ||
+    !Array.isArray(statusField.options) ||
+    statusField.options.some((option) => !present(option?.id) || !present(option.name))
+  ) {
     throw new Error('The project must have one unambiguous single-select Status field.');
   }
   const options = statusField.options;
-  if (new Set(options.map(({ id }) => id)).size !== options.length ||
-    new Set(options.map(({ name }) => name)).size !== options.length) {
+  if (
+    new Set(options.map(({ id }) => id)).size !== options.length ||
+    new Set(options.map(({ name }) => name)).size !== options.length
+  ) {
     throw new Error('The project Status options are ambiguous.');
   }
 
-  const items = completeNodes(issue.projectItems, 'issue project items')
-    .filter((item) => item.project?.id === project.id);
+  const items = completeNodes(issue.projectItems, 'issue project items').filter(
+    (item) => item.project?.id === project.id,
+  );
   const [item] = items;
   if (items.length !== 1) {
-    throw new Error(`Expected exactly one item for issue #${issueNumber} in project ${projectNumber}, found ${items.length}.`);
+    throw new Error(
+      `Expected exactly one item for issue #${issueNumber} in project ${projectNumber}, found ${items.length}.`,
+    );
   }
-  if (!present(item.id) || item.type !== 'ISSUE' || item.isArchived !== false ||
-    item.content?.__typename !== 'Issue' || item.content.id !== issue.id ||
-    item.content.repository?.id !== issueRepository.id) {
-    throw new Error('The selected project item must reference the verified issue and be unarchived.');
+  if (
+    !present(item.id) ||
+    item.type !== 'ISSUE' ||
+    item.isArchived !== false ||
+    item.content?.__typename !== 'Issue' ||
+    item.content.id !== issue.id ||
+    item.content.repository?.id !== issueRepository.id
+  ) {
+    throw new Error(
+      'The selected project item must reference the verified issue and be unarchived.',
+    );
   }
   const value = item.fieldValueByName;
-  if (value?.field?.id !== statusField.id ||
-    !options.some(({ id, name }) => id === value.optionId && name === value.name)) {
-    throw new Error(`Issue #${issueNumber} needs a recognized project Status before it can be updated.`);
+  if (
+    value?.field?.id !== statusField.id ||
+    !options.some(({ id, name }) => id === value.optionId && name === value.name)
+  ) {
+    throw new Error(
+      `Issue #${issueNumber} needs a recognized project Status before it can be updated.`,
+    );
   }
 
   return {
@@ -162,7 +213,9 @@ export function requireProjectTransition(info, target, { starting = false } = {}
     ? info.status === 'Ready' && target === 'In progress'
     : statusSources.get(target)?.has(info.status);
   if (!allowed) {
-    throw new Error(`Issue #${info.issueNumber} cannot move from "${info.status}" to "${target}" using this command.`);
+    throw new Error(
+      `Issue #${info.issueNumber} cannot move from "${info.status}" to "${target}" using this command.`,
+    );
   }
   const option = info.options.find(({ name }) => name === target);
   if (!option) {
@@ -172,24 +225,50 @@ export function requireProjectTransition(info, target, { starting = false } = {}
 }
 
 function sameItem(first, second) {
-  return first.issueId === second.issueId && first.projectId === second.projectId &&
-    first.itemId === second.itemId && first.statusFieldId === second.statusFieldId;
+  return (
+    first.issueId === second.issueId &&
+    first.projectId === second.projectId &&
+    first.itemId === second.itemId &&
+    first.statusFieldId === second.statusFieldId
+  );
 }
 
 export function updateProjectStatus(runGh, previous, target, settings) {
   const optionId = requireProjectTransition(previous, target, settings);
   const current = readProjectIssue(runGh, previous.issueNumber);
-  if (!sameItem(previous, current) || previous.statusOptionId !== current.statusOptionId ||
-    previous.status !== current.status || optionId !== requireProjectTransition(current, target, settings)) {
-    throw new Error(`The project item or Status changed for issue #${previous.issueNumber}. Recheck it before retrying.`);
+  if (
+    !sameItem(previous, current) ||
+    previous.statusOptionId !== current.statusOptionId ||
+    previous.status !== current.status ||
+    optionId !== requireProjectTransition(current, target, settings)
+  ) {
+    throw new Error(
+      `The project item or Status changed for issue #${previous.issueNumber}. Recheck it before retrying.`,
+    );
   }
   runGh([
-    'project', 'item-edit', '--id', current.itemId, '--project-id', current.projectId,
-    '--field-id', current.statusFieldId, '--single-select-option-id', optionId, '--format', 'json',
+    'project',
+    'item-edit',
+    '--id',
+    current.itemId,
+    '--project-id',
+    current.projectId,
+    '--field-id',
+    current.statusFieldId,
+    '--single-select-option-id',
+    optionId,
+    '--format',
+    'json',
   ]);
   const verified = readProjectIssue(runGh, current.issueNumber);
-  if (!sameItem(current, verified) || verified.status !== target || verified.statusOptionId !== optionId) {
-    throw new Error(`Could not verify "${target}" for issue #${current.issueNumber}. Check the board before retrying.`);
+  if (
+    !sameItem(current, verified) ||
+    verified.status !== target ||
+    verified.statusOptionId !== optionId
+  ) {
+    throw new Error(
+      `Could not verify "${target}" for issue #${current.issueNumber}. Check the board before retrying.`,
+    );
   }
   return verified;
 }
