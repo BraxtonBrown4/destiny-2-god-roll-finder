@@ -64,8 +64,12 @@ Run the disposable Git and mocked GitHub integration tests with `node --test scr
 npm run format:check
 npm run typecheck
 npm run lint
+npm run check:names
+node --test scripts/checkNames.test.mjs
 node scripts/verify-eslint.cjs
 ```
+
+Stage new files before running `npm run check:names` so Git includes their paths. The validator checks naming rules against tracked paths and reads relevant contents from the working tree. Colocate unit and component tests with their source, use `tests/integration/` for standalone integration suites, and use `tests/e2e/` for Maestro flows. See [Naming conventions](./CODING_STANDARDS.md#1-naming-conventions-approved) for exceptions and schema test usage.
 
 Use `npm run lint:fix` to apply ESLint's automatic fixes. The fixture command checks that valid examples pass and that invalid examples trigger the expected rules.
 
