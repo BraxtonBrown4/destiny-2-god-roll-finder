@@ -124,11 +124,28 @@ scripts/                       # CI validators and developer scripts
 
 Feature-specific components/hooks/tests remain within their feature; promote genuinely shared code only when useful. Colocate unit/component tests with their modules; place cross-feature and database integration suites in `tests/integration/` and Maestro flows in `tests/e2e/`. Routes are thin entry points; use one shared Weapon Details feature. Dependency direction: route/UI -> hooks or application logic -> services/repositories -> database/API/filesystem. Keep SQL and network operations out of rendering components; avoid circular imports and inappropriate cross-feature internals. Validate final layout against the Expo version during bootstrap. No dedicated backend or unnecessary architecture layers.
 
-### Required architecture enforcement (approved; implementation pending)
+### Required architecture enforcement (approved)
 
-- Enforce allowed dependency directions and restricted imports using ESLint and/or a free boundary validation script. Prevent circular dependencies with automated checks. Verify rule behavior with passing and failing fixtures; use manual review for semantic violations not detectable through imports.
-- Keep route files thin; use the same Weapon Details feature for both search entry points. Check feature-specific and shared module placement where mechanically identifiable, and review reusability and architectural complexity. Do not put SQL, direct network calls, or filesystem operations inside UI components.
-- Colocate unit/component tests with source modules where appropriate; keep native integration and end-to-end suites outside the routes directory. Validate file placement and test names with the existing naming checks.
+Run `npm run check:architecture` after staging new paths. The validator reads tracked source and the project TypeScript resolution settings. Same-layer imports are allowed except between route entry points. The table shows allowed imports into other local layers.
+
+| Importing layer                                             | Allowed other local layers                                                                         |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Routes (`src/app`)                                          | Shared UI, hooks, feature public entry points, shared foundation                                   |
+| Shared UI (`src/components`)                                | Shared hooks and shared foundation                                                                 |
+| Feature                                                     | Shared UI, hooks, services, repositories, shared foundation, and other feature public entry points |
+| Shared hooks                                                | Services, repositories, shared foundation                                                          |
+| Services                                                    | Repositories, database, shared foundation                                                          |
+| Repositories                                                | Database and shared foundation                                                                     |
+| Database                                                    | Shared foundation                                                                                  |
+| Shared foundation (`utils`, `constants`, `theme`, `assets`) | Other shared foundation folders                                                                    |
+
+A feature publishes its public API through an `index` module at its root. Code in other features and routes imports that entry point. A feature's own modules use direct imports within the feature to avoid cycles through its public entry point. The validator detects cycles in local static imports, re-exports and literal dynamic imports or `require` calls, including type-only dependencies. It checks generic, iOS, Android and web resolution. Put bundled source assets under `src/assets` or the root `assets` directory.
+
+Keep `src/app/` for route entry points. Routes read navigation parameters, declare layouts and route options, and render or delegate to screens. Review that routes stay thin, that both search routes use the same Weapon Details feature, and that rendering code contains no SQL, direct networking or filesystem operations. The validator restricts direct imports of Expo SQLite and filesystem modules by layer. Review calls that static imports cannot identify, including global APIs and computed imports.
+
+Keep unit and component tests beside their source. Put standalone integration suites under `tests/integration/` and Maestro flows under `tests/e2e/`. Both architecture and naming validation reject test files in route directories. The naming check also enforces suite naming and placement and recognizes Expo Router's special names and platform suffixes.
+
+Run `node --test scripts/checkArchitecture.test.mjs` to verify the fixtures. CI wiring is tracked in [#22](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/22).
 
 ## 4. Data, security and reliability (Standard #6 approved; enforcement pending)
 
