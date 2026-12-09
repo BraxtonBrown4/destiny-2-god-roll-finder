@@ -126,6 +126,13 @@ Use `npm run typecheck` to check test and app types. Run `npx expo install --che
 package versions. Jest renders in Node with native mocks. Device behavior and layout require
 separate Expo Go, simulator, or device verification.
 
+To reproduce the testing dependency review, use `npm ci --strict-peer-deps`, `npm audit`, and
+`npm audit --omit=dev`. Expo Router declares Testing Library as an optional peer, so the latter
+audit can include Jest tooling. The audit describes npm install reachability. Use the Metro bundle
+source map to check which modules ship in the app. Jest also brings in `@parcel/watcher` via
+`jest-haste-map`. npm can report its unreviewed install script. See the dependency review in
+[PR #94](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/94).
+
 ## Documentation
 
 - [MVP Requirements](./MVP.md)
