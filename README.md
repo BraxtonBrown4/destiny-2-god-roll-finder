@@ -102,6 +102,30 @@ In **Acceptance criteria evidence**, use the template table and report `Pass` or
 
 Run the fixtures with `node --test scripts/validateIssueEvidence.test.mjs`. To validate actual PR metadata, run `node scripts/validateIssueEvidence.mjs [pull-request-event.json]` with `GITHUB_REPOSITORY` set to the base repository and `GITHUB_TOKEN` given Issues read access. In Actions the event path defaults to `GITHUB_EVENT_PATH`. Locally, use a JSON snapshot containing `pull_request.body` and `pull_request.base.repo.full_name`. The validator reads current issue data from GitHub. Reviewers verify the accuracy of test results and manual evidence. Event revalidation is tracked in #13. Manually linked closing issues in GitHub and closing references in commit or squash messages are outside the PR body check. The remaining merge-time controls are tracked in #22 and #23.
 
+## Testing
+
+After `nvm use` and `npm ci`, run the Jest suites with:
+
+```bash
+npm test
+npm test -- --watch
+npm run test:ci
+```
+
+`test:ci` runs noninteractively in one process and returns a nonzero exit code on failure. It
+prints coverage for application source under `src/` and writes `coverage/coverage-summary.json` and
+`coverage/lcov.info`. The reports are generated locally and ignored by Git.
+
+`jest.config.cjs` uses the Expo SDK 58 preset. The unit suite uses fixed inputs and expected
+outputs. The smoke suite renders the existing Home route and layout with Expo Router's testing
+library and checks that the title is visible. Both suites run without live API calls. Unit tests
+belong beside their source outside `src/app/`. Router integration suites live in
+`tests/integration/`.
+
+Use `npm run typecheck` to check test and app types. Run `npx expo install --check` to check Expo
+package versions. Jest renders in Node with native mocks. Device behavior and layout require
+separate Expo Go, simulator, or device verification.
+
 ## Documentation
 
 - [MVP Requirements](./MVP.md)
