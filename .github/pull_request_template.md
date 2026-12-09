@@ -18,6 +18,12 @@ commands/results, or manual evidence with rationale. Use Pass or Verified in Res
 | ----- | --- | ----------------------- | ------ |
 |       |     |                         |        |
 
+## Acceptance criteria revisions
+
+<!-- Paste one fingerprint per linked issue as - #N: <fingerprint>.
+See docs/ISSUE_EVIDENCE_REVALIDATION.md for the generation command.
+Review and update the evidence when a linked issue's criteria change. -->
+
 ## Remaining acceptance criteria
 
 <!-- For each Refs issue, list uncovered criteria in the form - #42: AC-2, AC-3.

@@ -1,0 +1,65 @@
+name: Issue evidence
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, closed]
+  issues:
+    types: [edited, closed, reopened, deleted, transferred]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  discover:
+    if: github.event_name != 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      heads: ${{ steps.discover.outputs.heads }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - id: discover
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/revalidateIssueEvidence.mjs discover
+
+  validate:
+    needs: discover
+    if: needs.discover.outputs.heads != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        head: ${{ fromJSON(needs.discover.outputs.heads) }}
+    concurrency:
+      group: issue-evidence-${{ matrix.head }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ matrix.head }}
+        run: node scripts/revalidateIssueEvidence.mjs validate

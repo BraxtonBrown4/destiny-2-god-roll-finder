@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 const BRANCH_PATTERN =
   /^(feat|fix|refactor|test|docs|chore|ci|perf|spike)\/[1-9]\d*-[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -22,6 +23,10 @@ function validateSubject(subject, label) {
   if (/[\r\n\u2028\u2029]/u.test(subject) || !SUBJECT_PATTERN.test(subject)) {
     return `${label} ${JSON.stringify(subject)} is invalid. ${SUBJECT_GUIDANCE}`;
   }
+}
+
+export function validatePrTitle(title) {
+  return validateSubject(title, 'PR title');
 }
 
 function validateCommits(base, head) {
@@ -62,8 +67,8 @@ function validate([command, ...args]) {
       ];
     case 'title':
     case 'squash': {
-      const label = command === 'title' ? 'PR title' : 'Squash subject';
-      const error = validateSubject(value, label);
+      const error =
+        command === 'title' ? validatePrTitle(value) : validateSubject(value, 'Squash subject');
       return error ? [error] : [];
     }
     default:
@@ -71,15 +76,17 @@ function validate([command, ...args]) {
   }
 }
 
-try {
-  const errors = validate(process.argv.slice(2));
-  if (errors.length) {
-    process.stderr.write(`${errors.join('\n')}\n`);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const errors = validate(process.argv.slice(2));
+    if (errors.length) {
+      process.stderr.write(`${errors.join('\n')}\n`);
+      process.exitCode = 1;
+    } else {
+      process.stdout.write('Git validation passed.\n');
+    }
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
-  } else {
-    process.stdout.write('Git validation passed.\n');
   }
-} catch (error) {
-  process.stderr.write(`${error.message}\n`);
-  process.exitCode = 1;
 }
