@@ -2,7 +2,7 @@
 
 <!-- Replace this comment with a real closing reference (Closes #ISSUE_NUMBER)
 for final work, or a non-closing reference (Refs #ISSUE_NUMBER) for interim work.
-Use real open implementation issue numbers and identify the scope of interim work. -->
+Use each real open same-repository implementation issue number on its own line. -->
 
 ## Summary
 
@@ -11,12 +11,18 @@ Use real open implementation issue numbers and identify the scope of interim wor
 ## Acceptance criteria evidence
 
 <!-- Add a row for every applicable AC from each linked issue.
-Provide actual test names, commands/results, or manual evidence with rationale.
-For interim work, explicitly identify remaining AC and keep the issue open. -->
+Use #N in the Issue column and AC-N in the AC column. Provide actual test names,
+commands/results, or manual evidence with rationale. Use Pass or Verified in Result. -->
 
 | Issue | AC  | Test or manual evidence | Result |
 | ----- | --- | ----------------------- | ------ |
 |       |     |                         |        |
+
+## Remaining acceptance criteria
+
+<!-- For each Refs issue, list uncovered criteria in the form - #42: AC-2, AC-3.
+Use - #42: none if all criteria are mapped and the issue must stay open.
+Delete this section for a PR that only uses Closes. -->
 
 ## Validation
 
