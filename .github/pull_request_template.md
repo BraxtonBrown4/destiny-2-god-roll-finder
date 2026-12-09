@@ -14,9 +14,9 @@ Use real open implementation issue numbers and identify the scope of interim wor
 Provide actual test names, commands/results, or manual evidence with rationale.
 For interim work, explicitly identify remaining AC and keep the issue open. -->
 
-| Issue | AC | Test or manual evidence | Result |
-| --- | --- | --- | --- |
-| | | | |
+| Issue | AC  | Test or manual evidence | Result |
+| ----- | --- | ----------------------- | ------ |
+|       |     |                         |        |
 
 ## Validation
 

@@ -61,12 +61,15 @@ Run the disposable Git and mocked GitHub integration tests with `node --test scr
 ## Local Validation
 
 ```bash
+npm run format:check
 npm run typecheck
 npm run lint
 node scripts/verify-eslint.cjs
 ```
 
 Use `npm run lint:fix` to apply ESLint's automatic fixes. The fixture command checks that valid examples pass and that invalid examples trigger the expected rules.
+
+Run `npm run format` to apply the shared Prettier settings. Use an EditorConfig-aware editor for consistent whitespace. Prettier skips the npm-generated lockfile and respects `.gitignore` for dependencies and generated Expo output.
 
 ## Documentation
 

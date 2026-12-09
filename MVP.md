@@ -229,7 +229,6 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - Initially expand all weapon type groups; preserve their collapsed/expanded state when navigating to Weapon Details and back.
 - Show a distinct instructional state before the first search. No overall result count is required at this time; per-group counts are confirmed.
 
-
 **Recommendation #13 — Resolved:** Exotic weapons are excluded from God Roll Finder; the proposed toggle and separate exotic search filter are removed. Exotic Weapon Details support, including catalysts, is approved. Verify exotic socket and catalyst representation during implementation.
 
 ## 6. Legal and release considerations
@@ -246,7 +245,6 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - Evaluate nonintrusive banner advertisements (e.g., Google AdMob), privacy disclosures, consent, age suitability, platform policies and costs. Avoid interrupting searches, updates or offline use. No advertising SDK or monetization feature is required for the MVP.
 - A one-time ad-removal purchase and other revenue features remain unapproved future options; they require separate discussion and applicable permissions. Revenue depends on actual served impressions and effective CPM; do not assume profitability.
 - Resources: [AdMob](https://admob.google.com/), [React Native Google Mobile Ads](https://docs.page/invertase/react-native-google-mobile-ads), [Apple privacy guidance](https://developer.apple.com/app-store/user-privacy-and-data-use/).
-
 
 ## 8. Definition of Done (approved)
 
@@ -285,7 +283,6 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - [ ] Legal requirements verified before public distribution.
 
 Set measurable performance targets during development using actual device testing. MVP completion for personal use does not require public App Store distribution, paid developer membership, or monetization. Legal verification is a separate public-release gate. All checkboxes are initially unchecked because approval of the criteria does not establish implementation or verification.
-
 
 ## 9. Development workflow and merge quality gates
 
@@ -329,17 +326,17 @@ Use GitHub Issues, GitHub Projects, pull requests (PRs) and GitHub Actions. Thes
 - Prefer free tools, local development and open-source alternatives. No paid subscription, upgrade, hosted service or spending without explicit approval. Each relevant ticket, architecture decision and setup guide must identify costs, free-tier limits, free alternatives and their limitations; explicitly state when no equivalent free alternative has been identified. Recheck pricing and eligibility before adopting a service.
 - Target $0 incremental development/hosting cost using the existing Mac and iPhone. No dedicated application backend. Network access, hardware and possible licensing costs are not included in this target.
 
-| Functionality | Free approach | Limits / when payment may be necessary |
-|---|---|---|
-| Source control, issues and project board | GitHub Free | Public or private repositories; visibility decision remains open. |
-| Enforced PR-only merging and required checks | Public repository on GitHub Free | For a private personal repository, GitHub Pro is needed for native protected branches/rulesets; no equivalent free native hard merge gate identified. Private Free Actions checks and manual discipline are not equivalent enforcement. |
-| CI | GitHub Actions standard runners for public repos; private repos have included quotas; local/self-hosted runners also possible | Keep usage within free allowances; disable paid overages or set a zero spending limit where available. Self-hosted runners require hardware and maintenance; do not expose an unsafe runner to untrusted public PRs. |
-| Code quality | SonarQube Cloud free plan, or local lint/coverage/duplication tools | Cloud quotas and capabilities vary; paid advanced features not required. |
-| Tests | Jest, jest-expo, React Native Testing Library, local SQLite and local device/simulator tests | No paid testing service required; cloud device farms optional, not MVP. |
-| iOS development | Expo Go, Xcode, iOS Simulator, local development builds with a free Apple account | Expo Go supports only bundled native modules; free personal signing has limitations including periodic renewal. Paid cloud builds are not required. |
-| Public iOS App Store distribution / TestFlight | No equivalent free route for these specific distribution channels for this project identified | Apple Developer Program normally US $99/year; not required for personal MVP testing. Recheck fee and eligibility before release. |
-| Game database and artwork | Bungie API and local SQLite/files | Subject to Bungie terms, API limits and content rights; commercial licensing costs unknown, if any. |
-| Advertising | Not in MVP | Written Bungie permission required before monetization; fees and compliance obligations unknown. |
+| Functionality                                  | Free approach                                                                                                                 | Limits / when payment may be necessary                                                                                                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source control, issues and project board       | GitHub Free                                                                                                                   | Public or private repositories; visibility decision remains open.                                                                                                                                                                       |
+| Enforced PR-only merging and required checks   | Public repository on GitHub Free                                                                                              | For a private personal repository, GitHub Pro is needed for native protected branches/rulesets; no equivalent free native hard merge gate identified. Private Free Actions checks and manual discipline are not equivalent enforcement. |
+| CI                                             | GitHub Actions standard runners for public repos; private repos have included quotas; local/self-hosted runners also possible | Keep usage within free allowances; disable paid overages or set a zero spending limit where available. Self-hosted runners require hardware and maintenance; do not expose an unsafe runner to untrusted public PRs.                    |
+| Code quality                                   | SonarQube Cloud free plan, or local lint/coverage/duplication tools                                                           | Cloud quotas and capabilities vary; paid advanced features not required.                                                                                                                                                                |
+| Tests                                          | Jest, jest-expo, React Native Testing Library, local SQLite and local device/simulator tests                                  | No paid testing service required; cloud device farms optional, not MVP.                                                                                                                                                                 |
+| iOS development                                | Expo Go, Xcode, iOS Simulator, local development builds with a free Apple account                                             | Expo Go supports only bundled native modules; free personal signing has limitations including periodic renewal. Paid cloud builds are not required.                                                                                     |
+| Public iOS App Store distribution / TestFlight | No equivalent free route for these specific distribution channels for this project identified                                 | Apple Developer Program normally US $99/year; not required for personal MVP testing. Recheck fee and eligibility before release.                                                                                                        |
+| Game database and artwork                      | Bungie API and local SQLite/files                                                                                             | Subject to Bungie terms, API limits and content rights; commercial licensing costs unknown, if any.                                                                                                                                     |
+| Advertising                                    | Not in MVP                                                                                                                    | Written Bungie permission required before monetization; fees and compliance obligations unknown.                                                                                                                                        |
 
 References: [GitHub pricing](https://github.com/pricing), [Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage), [Protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches), [Expo development builds](https://docs.expo.dev/develop/development-builds/introduction/), [Apple developer membership](https://developer.apple.com/programs/).
 

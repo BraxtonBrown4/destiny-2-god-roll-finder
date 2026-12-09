@@ -25,7 +25,8 @@ const usage = [
   'npm run dev:finish -- <pr-number> <branch> <worktree-path> --confirm-inactive',
   'npm run dev:status -- <issue-number> <Ready|Blocked>',
 ].join('\n');
-const branchPattern = /^(feat|fix|refactor|test|docs|chore|ci|perf|spike)\/([1-9]\d*)-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const branchPattern =
+  /^(feat|fix|refactor|test|docs|chore|ci|perf|spike)\/([1-9]\d*)-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const shaPattern = /^[a-f0-9]{40}$/;
 
 function run(command, args, cwd) {
@@ -44,7 +45,9 @@ function run(command, args, cwd) {
     throw new Error(`${command} ${args[0]} could not run: ${result.error.message}`);
   }
   if (result.status !== 0) {
-    throw new Error(`${command} ${args[0]} failed: ${result.stderr.trim() || `exit ${result.status}`}`);
+    throw new Error(
+      `${command} ${args[0]} failed: ${result.stderr.trim() || `exit ${result.status}`}`,
+    );
   }
   return result.stdout;
 }
@@ -78,7 +81,9 @@ function requireBranch(branch, issueNumber) {
 }
 
 function withRepositoryLock(root, action) {
-  const common = realpathSync(runGit(['rev-parse', '--path-format=absolute', '--git-common-dir'], root).trim());
+  const common = realpathSync(
+    runGit(['rev-parse', '--path-format=absolute', '--git-common-dir'], root).trim(),
+  );
   const lock = join(common, 'dev-workflow.lock');
   try {
     mkdirSync(lock);
@@ -108,24 +113,51 @@ function start(root, issueNumber, branch, requestedPath) {
   if (newWorktreePath(runGit, root, requestedPath) !== path) {
     throw new Error('The worktree destination changed during setup.');
   }
-  runGit(['worktree', 'add', '--lock', '--reason', 'Active ticket worktree', '-b', branch, '--', path, base], root);
+  runGit(
+    [
+      'worktree',
+      'add',
+      '--lock',
+      '--reason',
+      'Active ticket worktree',
+      '-b',
+      branch,
+      '--',
+      path,
+      base,
+    ],
+    root,
+  );
   try {
     updateProjectStatus(runGh, issue, 'In progress', { starting: true });
   } catch (error) {
-    throw new Error(`Worktree created at ${path}. The project status update could not be verified. Check GitHub before retrying. ${error.message}`);
+    throw new Error(
+      `Worktree created at ${path}. The project status update could not be verified. Check GitHub before retrying. ${error.message}`,
+    );
   }
-  process.stdout.write(`Created ${branch} at ${path} from origin/main (${base}). Project status verified: In progress.\n`);
+  process.stdout.write(
+    `Created ${branch} at ${path} from origin/main (${base}). Project status verified: In progress.\n`,
+  );
 }
 
 function mergedPullRequest(number, branch) {
   const pull = runGh(['api', '--hostname', 'github.com', `repos/${repository}/pulls/${number}`]);
-  const sameRepository = (name) => typeof name === 'string' &&
-    name.toLowerCase() === repository.toLowerCase();
-  if (pull?.number !== number || pull.state !== 'closed' || pull.merged !== true || !pull.merged_at) {
+  const sameRepository = (name) =>
+    typeof name === 'string' && name.toLowerCase() === repository.toLowerCase();
+  if (
+    pull?.number !== number ||
+    pull.state !== 'closed' ||
+    pull.merged !== true ||
+    !pull.merged_at
+  ) {
     throw new Error(`PR #${number} must be verified as merged on GitHub.`);
   }
-  if (pull.base?.ref !== 'main' || pull.head?.ref !== branch ||
-      !sameRepository(pull.base?.repo?.full_name) || !sameRepository(pull.head?.repo?.full_name)) {
+  if (
+    pull.base?.ref !== 'main' ||
+    pull.head?.ref !== branch ||
+    !sameRepository(pull.base?.repo?.full_name) ||
+    !sameRepository(pull.head?.repo?.full_name)
+  ) {
     throw new Error(`PR #${number} must merge the selected same-repository branch into main.`);
   }
   if (!shaPattern.test(pull.head.sha) || !shaPattern.test(pull.merge_commit_sha)) {
@@ -138,7 +170,9 @@ function requireReachableSquash(root, squash, fetchedMain) {
   try {
     runGit(['merge-base', '--is-ancestor', squash, fetchedMain], root);
   } catch {
-    throw new Error('The recorded squash commit must be reachable from freshly fetched origin/main.');
+    throw new Error(
+      'The recorded squash commit must be reachable from freshly fetched origin/main.',
+    );
   }
   const parents = runGit(['rev-list', '--parents', '-n', '1', squash], root).trim().split(' ');
   if (parents.length !== 2) {
@@ -177,14 +211,18 @@ function finish(root, number, branch, requestedPath) {
     // A squash merge preserves the work without making the PR head an ancestor of main.
     runGit(['update-ref', '-d', branchRef, head], root);
   } catch (error) {
-    throw new Error(`Removed worktree ${verifiedTarget}. Branch deletion was stopped. ${error.message}`);
+    throw new Error(
+      `Removed worktree ${verifiedTarget}. Branch deletion was stopped. ${error.message}`,
+    );
   }
   const branchConfig = `branch.${branch}`;
   const configKeys = runGit(['config', '--local', '--name-only', '--list'], root).split('\n');
   if (configKeys.some((key) => key.startsWith(`${branchConfig}.`))) {
     runGit(['config', '--local', '--remove-section', branchConfig], root);
   }
-  process.stdout.write(`Verified merged PR #${number}. Removed ${verifiedTarget} and local branch ${branch}. main is at ${fetchedMain}.\n`);
+  process.stdout.write(
+    `Verified merged PR #${number}. Removed ${verifiedTarget} and local branch ${branch}. main is at ${fetchedMain}.\n`,
+  );
 }
 
 function changeStatus(issueNumber, target) {
@@ -201,8 +239,11 @@ function main([command, ...args]) {
     process.stdout.write(`${usage}\n`);
     return;
   }
-  if (['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_NAMESPACE']
-    .some((name) => process.env[name] !== undefined)) {
+  if (
+    ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_NAMESPACE'].some(
+      (name) => process.env[name] !== undefined,
+    )
+  ) {
     throw new Error('Unset environment variables that override Git repository or worktree paths.');
   }
   const root = repositoryRoot(runGit);
