@@ -94,6 +94,55 @@ test('reports invalid paths, filename/export case, test placement and environmen
   assert.doesNotMatch(errors.join('\n'), /sentinel-value|other-value/);
 });
 
+test('accepts standalone integration suites and Maestro flows without companion modules', () => {
+  const files = [
+    'tests/integration/manifestPersistence.integration.test.ts',
+    'tests/integration/database/nativeStorage.integration.test.tsx',
+    'tests/e2e/weapon-search.e2e.yaml',
+    'tests/e2e/offline/offline-search.e2e.yml',
+    'tests/integration/database/nativeFixture.ts',
+    'tests/integration/database/nativeFixture.test.ts',
+  ];
+  assert.deepEqual(
+    validateNames(files, () => ''),
+    [],
+  );
+});
+
+test('rejects invalid suite names and placements while keeping ordinary tests colocated', () => {
+  const fixtures = [
+    ['tests/integration/ManifestPersistence.integration.test.ts', /camelCase/],
+    ['tests/integration/nativeStorage.integration.test.js', /camelCase/],
+    ['tests/integration/nativeStorage.integration.test.ios.ts', /camelCase/],
+    ['tests/integration-native/nativeStorage.integration.test.ts', /under tests\/integration/],
+    ['tests/e2e/nativeStorage.integration.test.ts', /under tests\/integration/],
+    [
+      'src/features/tests/integration/nativeStorage.integration.test.ts',
+      /under tests\/integration/,
+    ],
+    ['tests/e2e/WeaponSearch.e2e.yaml', /kebab-case/],
+    ['tests/e2e/weapon-search.yaml', /e2e\.yaml/],
+    ['tests/e2e/weapon-search.e2e.ts', /e2e\.yaml/],
+    ['tests/e2e-native/weapon-search.e2e.yml', /under tests\/e2e/],
+    ['tests/integration/weapon-search.e2e.yaml', /under tests\/e2e/],
+    ['tests/integration/orphan.test.ts', /colocate the test/],
+    ['tests/e2e/orphan.test.ts', /colocate the test/],
+    ['src/app/(tabs)/nativeStorage.integration.test.ts', /Move tests outside src\/app/],
+    ['src/app/(tabs)/weapon-search.e2e.yml', /Move tests outside src\/app/],
+    ['src/app/index.tsx', null],
+    ['src/app/index.test.tsx', /Move tests outside src\/app/],
+  ];
+  const errors = validateNames(
+    fixtures.map(([file]) => file),
+    () => '',
+  );
+  for (const [file, diagnostic] of fixtures) {
+    const error = errors.find((entry) => entry.startsWith(`${file}: `));
+    if (diagnostic) assert.match(error ?? '', diagnostic, file);
+    else assert.equal(error, undefined, file);
+  }
+});
+
 test('checks reusable SQLite table, column and ordered index identifiers', () => {
   assert.deepEqual(
     validateSqliteNames({

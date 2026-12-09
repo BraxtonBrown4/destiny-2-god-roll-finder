@@ -151,7 +151,23 @@ export function validateNames(files, readText) {
         );
     }
 
-    if (!inRoutes && environmentFile.test(basename)) {
+    const integration = /\.integration\.test(?:\.|$)/i.test(basename);
+    const inE2e = parts[0] === 'tests' && parts[1] === 'e2e';
+    const e2e = /\.e2e(?:\.|$)/i.test(basename) || (inE2e && /\.ya?ml$/i.test(basename));
+
+    if (inRoutes && (integration || e2e)) {
+      report('Move tests outside src/app so Expo Router does not load them as routes.');
+    } else if (integration) {
+      const name = /^(.*)\.integration\.test\.tsx?$/.exec(basename)?.[1];
+      if (parts[0] !== 'tests' || parts[1] !== 'integration' || !camelCase.test(name ?? '')) {
+        report('Use <camelCase>.integration.test.ts or .tsx under tests/integration/.');
+      }
+    } else if (e2e) {
+      const name = /^(.*)\.e2e\.ya?ml$/.exec(basename)?.[1];
+      if (!inE2e || !kebabCase.test(name ?? '')) {
+        report('Use <kebab-case>.e2e.yaml or .yml under tests/e2e/.');
+      }
+    } else if (!inRoutes && environmentFile.test(basename)) {
       // parseEnv handles comments, export prefixes and multiline values. Only keys are reported.
       for (const key of Object.keys(parseEnv(readText(file)))) {
         if (!upperSnakeCase.test(key))

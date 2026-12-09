@@ -40,12 +40,13 @@ ESLint checks TypeScript identifier casing and JSX component usage. It allows UP
 
 Run `npm run check:names` after staging new or renamed paths. The validator checks tracked directory, source, documentation and image names. It reads tracked dotenv-style `.env`, `.env.*` and `.envrc` files for UPPER_SNAKE_CASE keys and reports only key names. Untracked local environment files and runtime environment variables are outside this check.
 
-- A non-route `.tsx` filename must match its default component export (or a named export when there is no default) exactly. A test uses the source basename plus `.test` and sits beside its tracked source. Platform-specific tests can match a platform variant or the shared source. Tests belong outside `src/app/`.
+- A non-route `.tsx` filename must match its default component export (or a named export when there is no default) exactly. A unit or component test uses the source basename plus `.test` and sits beside its tracked source. Platform-specific tests can match a platform variant or the shared source. Tests belong outside `src/app/`.
+- Put standalone TypeScript integration suites under `tests/integration/` as `<camelCase>.integration.test.ts` or `.tsx`, for example `manifestPersistence.integration.test.ts` ([#19](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/19)). Put Maestro flows under `tests/e2e/` as `<kebab-case>.e2e.yaml` or `.yml`, for example `weapon-search.e2e.yaml` ([#21](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/21)). Both directories permit kebab-case subdirectories. These suite names require no companion source. Ordinary `.test` files in either directory still require colocation.
 - Expo route groups, camelCase dynamic and catch-all parameters, and the special filenames `_layout`, `+html`, `+native-intent`, `+not-found` and `+middleware`, plus the `+api` route suffix, are allowed inside `src/app/`. The `.android`, `.ios`, `.native` and `.web` suffixes are recognized. Expo handles route placement and platform fallback requirements.
 - Exceptions cover the listed root tool configurations, Expo-generated output, GitHub's templates and the existing tooling filenames `scripts/verify-eslint.cjs` and `scripts/fixtures/dev-workflow/mock-gh.cjs`. Downloaded artwork stays outside the tracked repository.
 - Future schema tests can import `validateSqliteNames({ table, columns, indexes })` from `scripts/sqliteNames.mjs` and assert an empty diagnostics array for each owned table. Pass each index's name and column names in declaration order. The check enforces snake_case, an ending `s` (excluding `ss`, `us` and `is`) for regular plurals, and exact `idx_<table>_<columns>` spelling. Review grammatical plurality and explicitly review any irregular plural before extending the rule.
 
-Run `node --test scripts/checkNames.test.mjs` to verify the fixtures and CLI exit behavior. Required CI wiring is tracked in issue #23.
+Run `node --test scripts/checkNames.test.mjs` to verify the fixtures and CLI exit behavior. CI wiring is tracked in [#22](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/22) and merge-gate enforcement in [#23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23).
 
 ## 2. TypeScript and formatting (approved)
 
@@ -114,11 +115,14 @@ src/
   constants/                   # Shared configuration/constants
   assets/                      # Owned bundled assets only
   theme/                       # Shared styling tokens
+tests/
+  integration/                 # Standalone native and cross-feature integration suites
+  e2e/                         # Maestro flows for the built app
 scripts/                       # CI validators and developer scripts
 .github/                       # Issue/PR templates and workflows
 ```
 
-Feature-specific components/hooks/tests remain within their feature; promote genuinely shared code only when useful. Colocate unit/component tests with their modules; place cross-feature, database integration and end-to-end suites outside `src/app/`. Routes are thin entry points; use one shared Weapon Details feature. Dependency direction: route/UI -> hooks or application logic -> services/repositories -> database/API/filesystem. Keep SQL and network operations out of rendering components; avoid circular imports and inappropriate cross-feature internals. Validate final layout against the Expo version during bootstrap. No dedicated backend or unnecessary architecture layers.
+Feature-specific components/hooks/tests remain within their feature; promote genuinely shared code only when useful. Colocate unit/component tests with their modules; place cross-feature and database integration suites in `tests/integration/` and Maestro flows in `tests/e2e/`. Routes are thin entry points; use one shared Weapon Details feature. Dependency direction: route/UI -> hooks or application logic -> services/repositories -> database/API/filesystem. Keep SQL and network operations out of rendering components; avoid circular imports and inappropriate cross-feature internals. Validate final layout against the Expo version during bootstrap. No dedicated backend or unnecessary architecture layers.
 
 ### Required architecture enforcement (approved; implementation pending)
 
@@ -191,7 +195,7 @@ Automatic deletion of merged development branches is enabled in repository setti
 
 During solo development, zero independent pull request approvals are required. All changes must still undergo review and applicable validation before merging.
 
-Required CI status checks and enforcement that the branch is current with `main` are temporarily pending implementation and enforcement under [issue #23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23). Until then, applicable established local validation checks must be completed and documented in each pull request.
+Required CI status checks and enforcement that the branch is current with `main` depend on workflow wiring in [issue #22](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/22) and ruleset enforcement in [issue #23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23). Until then, applicable established local validation checks must be completed and documented in each pull request.
 
 This temporary bootstrap limitation does not authorize bypassing existing repository protections.
 
