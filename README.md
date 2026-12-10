@@ -15,7 +15,7 @@ An independent mobile application for searching Destiny 2 weapons, perks, and go
 
 - Node.js 24.23.0
 - NVM
-- npm
+- npm 11.21.3 (bundled with the pinned Node.js release)
 - Expo Go on a compatible mobile device
 
 ## Local Development
@@ -132,10 +132,24 @@ audits can include Jest tooling. The package overrides pin patched `glob` and `m
 and select `test-exclude` 8 for coverage tooling. Recheck the overrides when upgrading Expo,
 Jest or the coverage packages.
 
-npm disables the install hook for `@parcel/watcher` 2.6.0. The Linux x64 glibc prebuilt watcher
-passed a file-event check with the hook disabled. Other host platforms need their own verification.
-See the compatibility and audit evidence in
-[PR #94](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/94).
+### Pull request validation
+
+The [PR validation workflow](.github/workflows/pr-validation.yml) runs on opening, reopening,
+and pushing commits to a PR targeting `main`. Its stable checks are `Validation (Linux)` on
+`ubuntu-24.04` and `Validation (macOS)` on `macos-15`, using standard GitHub-hosted runners
+that are free for this public repository.
+
+Both jobs use `.nvmrc` and verify the bundled npm version before a strict lockfile install.
+They run Jest with coverage, all Node regression suites under `scripts/`, and
+`node scripts/checkNativeDependencies.mjs`. The native check verifies file-event delivery
+through the prebuilt `@parcel/watcher` binding and loads the prebuilt `fsevents` binding on
+macOS. npm denies both packages’ install hooks. See the prior compatibility and audit evidence
+in [PR #94](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/94).
+
+Linux also runs type checking, lint, ESLint fixture verification, formatting, naming, architecture,
+and both dependency audits. The Actions log shows the runner architecture and toolchain versions,
+and each step reports its own diagnostics. Jest prints coverage in the job log. Simulator and
+device tests, Maestro, additional security checks, and branch protection are tracked separately.
 
 ## Documentation
 
