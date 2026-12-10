@@ -13,4 +13,4 @@ touch "$scanner_config/.gitleaksignore"
 gitleaks git --config "$scanner_config/gitleaks.toml" \
   --gitleaks-ignore-path "$scanner_config/.gitleaksignore" --ignore-gitleaks-allow \
   --redact=100 --verbose --no-color --no-banner --exit-code 42 \
-  --log-opts="$revision_range" "$repository"
+  --log-opts="--diff-merges=first-parent $revision_range" "$repository"

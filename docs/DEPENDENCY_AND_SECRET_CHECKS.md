@@ -5,9 +5,11 @@
 The [Secret scanning workflow](../.github/workflows/secret-scanning.yml) installs Gitleaks CLI
 8.30.1 on a standard GitHub-hosted Linux runner and verifies the archive against a pinned SHA-256
 digest. The `Gitleaks` check scans commits introduced by a pull request, including a credential
-added and later deleted within the same PR. It uses the stock rules with no project baseline or
-allowlist and ignores inline `gitleaks:allow` comments. Findings fail the check and report the
-rule, file, line and commit with the secret redacted. The workflow does not upload a report.
+added and later deleted within the same PR or introduced while resolving a merge conflict. It diffs
+each merge against its first parent and traverses all commits in the PR range. The stock rules run
+without a project baseline or allowlist, and inline `gitleaks:allow` comments do not suppress
+findings. A finding fails the check and reports the rule, file, line and commit with the secret
+redacted. The workflow does not upload a report.
 
 Install the [pinned release](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1) for your
 platform, verify its archive against the release checksums, and put `gitleaks` on your PATH. Fetch
@@ -20,9 +22,10 @@ bash scripts/verifySecretScan.sh
 bash scripts/scanSecrets.sh origin/main..HEAD
 ```
 
-The verification script demonstrates a clean commit and a synthetic finding that still fails after
-a later commit removes the fixture. Exit code 42 indicates a detected secret. Other nonzero
-statuses indicate scanner or execution errors. Scan only the requested commit range; the PR gate
+The verification script checks clean commits, a synthetic finding later removed, and a synthetic
+finding introduced only in a merge conflict resolution. A separate range excludes that merge and
+scans clean. Exit code 42 indicates a detected secret. Other nonzero statuses indicate scanner or
+execution errors. The PR gate
 does not scan older history on main, uncommitted files or nested archives. If a real secret is
 found, revoke or rotate it with the provider, remove it from affected commits, and verify the
 replacement range before requesting review. Keep the credential itself out of logs and tickets.
@@ -50,10 +53,14 @@ An audit registry error is a failed check. Do not force a downgrade, mute adviso
 
 [Dependabot configuration](../.github/dependabot.yml) schedules weekly npm and GitHub Actions
 version-update checks. GitHub reads this configuration from the default branch. Dependabot alerts
-are a separate repository setting. The owner verifies their state on GitHub because the integration
-returned HTTP 403 when reading it. Keep findings visible and use the repository's normal PR
-validation when reviewing updates. The workflow uses public release assets and a standard public
-repository runner. No paid service or scanner license is required.
+are a separate repository setting. The owner confirmed that alerts and grouped security updates
+are enabled and that the low-impact development alert auto-dismiss preset is disabled.
+[Owner verification](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/15#issuecomment-7601436015)
+[Auto-dismiss verification](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/15#issuecomment-7601488358)
+
+Keep findings visible and use the repository's normal PR validation when reviewing updates. The
+workflow uses public release assets and a standard public repository runner. No paid service or
+scanner license is required.
 
 ## Completed glob and minimatch remediation
 
