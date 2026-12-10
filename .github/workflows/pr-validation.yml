@@ -66,6 +66,9 @@ jobs:
       - name: Check formatting
         if: runner.os == 'Linux'
         run: npm run format:check
+      - name: Check documentation
+        if: runner.os == 'Linux'
+        run: npm run check:docs
       - name: Check naming
         if: runner.os == 'Linux'
         run: npm run check:names
