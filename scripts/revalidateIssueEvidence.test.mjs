@@ -190,7 +190,6 @@ test('retired heads fail, and a checkbox-only change preserves the criterion fin
   assert.equal(statuses.get(FIRST_HEAD), 'failure');
 });
 
-
 test('routine draft events defer evidence checks until ready for review', async () => {
   const { issue, pull, publications, run, discover } = fixture();
   pull.draft = true;

@@ -32,7 +32,8 @@ export async function discoverHeads({ eventName, event, repository, listPulls })
     const pull = event.pull_request;
     if (!pull || !targetsMain(pull, repository)) return [];
     // Defer routine draft-only events. Check current data for delayed events or shared heads.
-    if (pull.draft && !['converted_to_draft', 'closed', 'ready_for_review'].includes(event.action)) {
+    const transition = ['converted_to_draft', 'closed', 'ready_for_review'].includes(event.action);
+    if (pull.draft && !transition) {
       const pulls = await listPulls();
       if (!pulls.some((current) => current.head.sha === pull.head.sha && !current.draft)) return [];
     }
