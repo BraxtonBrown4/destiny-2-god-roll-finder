@@ -1,0 +1,90 @@
+# Dependency and secret checks
+
+## Secret scanning
+
+The [Secret scanning workflow](../.github/workflows/secret-scanning.yml) installs Gitleaks CLI
+8.30.1 on a standard GitHub-hosted Linux runner and verifies the archive against a pinned SHA-256
+digest. The `Gitleaks` check scans commits introduced by a pull request, including a credential
+added and later deleted within the same PR. It uses the stock rules with no project baseline or
+allowlist and ignores inline `gitleaks:allow` comments. Findings fail the check and report the
+rule, file, line and commit with the secret redacted. The workflow does not upload a report.
+
+Install the [pinned release](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1) for your
+platform, verify its archive against the release checksums, and put `gitleaks` on your PATH. Fetch
+the base branch before running the same checks from the repository root:
+
+```sh
+git fetch origin main
+gitleaks version
+bash scripts/verifySecretScan.sh
+bash scripts/scanSecrets.sh origin/main..HEAD
+```
+
+The verification script demonstrates a clean commit and a synthetic finding that still fails after
+a later commit removes the fixture. Exit code 42 indicates a detected secret. Other nonzero
+statuses indicate scanner or execution errors. Scan only the requested commit range; the PR gate
+does not scan older history on main, uncommitted files or nested archives. If a real secret is
+found, revoke or rotate it with the provider, remove it from affected commits, and verify the
+replacement range before requesting review. Keep the credential itself out of logs and tickets.
+
+## npm audits and Dependabot
+
+[PR validation](../.github/workflows/pr-validation.yml) runs both npm audits on Linux after a
+successful strict lockfile install, even when another validation step fails. Reproduce with the
+Node version in [`.nvmrc`](../.nvmrc) and its bundled npm:
+
+```sh
+npm ci --strict-peer-deps --strict-allow-scripts
+npm audit
+npm audit --omit=dev
+```
+
+On December 10, 2026, both commands exited 0 and reported zero vulnerabilities after a strict
+install of the lockfile from main at `d0b681a`.
+
+Both audits retain npm's full output and fail CI at npm's default severity threshold. Run both
+commands even if the first fails. For a finding, use the advisory link and affected dependency path
+from npm's report to identify a compatible remediation, then rerun the audits and applicable tests.
+An audit registry error is a failed check. Do not force a downgrade, mute advisories, or use
+`npm audit fix --force`.
+
+[Dependabot configuration](../.github/dependabot.yml) schedules weekly npm and GitHub Actions
+version-update checks. GitHub reads this configuration from the default branch. Dependabot alerts
+are a separate repository setting. The owner verifies their state on GitHub because the integration
+returned HTTP 403 when reading it. Keep findings visible and use the repository's normal PR
+validation when reviewing updates. The workflow uses public release assets and a standard public
+repository runner. No paid service or scanner license is required.
+
+## Completed glob and minimatch remediation
+
+[PR #94](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/94) resolved the affected
+transitive dependencies without an active exception. The scoped overrides in
+[`package.json`](../package.json) are:
+
+- Expo `@expo/fingerprint@0.22.0` uses `minimatch@11.0.12`.
+- `@jest/reporters@30.5.2`, `jest-config@30.5.2` and `jest-runtime@30.5.2` each use `glob@14.0.9`.
+- `babel-plugin-istanbul` uses `test-exclude@8.0.0`, with `glob@14.0.9` and `minimatch@11.0.12` scoped
+  to that subtree. The older `test-exclude` required callable CommonJS APIs and failed when only
+  its `glob` dependency was overridden.
+- Unaffected lint consumers continue to use `minimatch@3.1.5` as resolved by the lockfile.
+
+Reviewed upstream advisories:
+
+- glob: [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4),
+  [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c),
+  [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g).
+- minimatch: [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249),
+  [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4),
+  [GHSA-hqmv-qgp3-jx75](https://github.com/advisories/GHSA-hqmv-qgp3-jx75),
+  [GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
+  [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
+
+Reassess each override when upgrading Expo, Jest or coverage tooling. Remove it when a compatible
+upstream release resolves to patched versions without it. Verify the resolved paths with
+`npm ls glob minimatch test-exclude --all` after refreshing the lockfile, then repeat strict install,
+both audits, the affected parent compatibility checks from PR #94, and Jest coverage. The
+production npm audit can include Jest through Expo Router's optional peer dependency chain.
+
+Release verification remains in [#75](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/75).
+Before release, repeat the audits and upstream checks and export target production bundles with
+source maps to verify Fingerprint/minimatch exposure. Verify applicable native smoke cases there.
