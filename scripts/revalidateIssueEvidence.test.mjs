@@ -189,3 +189,76 @@ test('retired heads fail, and a checkbox-only change preserves the criterion fin
   await assert.rejects(run(FIRST_HEAD), /No open PR/);
   assert.equal(statuses.get(FIRST_HEAD), 'failure');
 });
+
+
+test('routine draft events defer evidence checks until ready for review', async () => {
+  const { issue, pull, publications, run, discover } = fixture();
+  pull.draft = true;
+  pull.body = '';
+  for (const action of ['opened', 'reopened', 'edited', 'synchronize']) {
+    assert.deepEqual(await discover('pull_request_target', { action, pull_request: pull }), []);
+  }
+  assert.deepEqual(
+    await discover('issues', { action: 'edited', issue, changes: { body: {} } }),
+    [],
+  );
+  assert.deepEqual(await discover('workflow_dispatch', {}), [FIRST_HEAD]);
+  await run(FIRST_HEAD);
+  assert.deepEqual(publications, ['pending', 'pending']);
+  pull.draft = false;
+  assert.deepEqual(
+    await discover('pull_request_target', { action: 'ready_for_review', pull_request: pull }),
+    [FIRST_HEAD],
+  );
+  await assert.rejects(run(FIRST_HEAD), /Linked issue/);
+  assert.equal(publications.at(-1), 'failure');
+});
+
+test('converting to draft invalidates success and ready evidence restores it', async () => {
+  const { pull, statuses, run, discover } = fixture();
+  await run(FIRST_HEAD);
+  assert.equal(statuses.get(FIRST_HEAD), 'success');
+  pull.draft = true;
+  assert.deepEqual(
+    await discover('pull_request_target', { action: 'converted_to_draft', pull_request: pull }),
+    [FIRST_HEAD],
+  );
+  await run(FIRST_HEAD, {
+    loadIssue: async () => {
+      throw new Error('Draft must not load issue evidence');
+    },
+  });
+  assert.equal(statuses.get(FIRST_HEAD), 'pending');
+  pull.draft = false;
+  await run(FIRST_HEAD);
+  assert.equal(statuses.get(FIRST_HEAD), 'success');
+});
+
+test('a draft sharing a ready PR head cannot preserve a green status', async () => {
+  const { pull, pulls, statuses, run, discover } = fixture();
+  await run(FIRST_HEAD);
+  const draft = { ...pull, number: 21, draft: true, body: '' };
+  pulls.push(draft);
+  assert.deepEqual(
+    await discover('pull_request_target', { action: 'opened', pull_request: draft }),
+    [FIRST_HEAD],
+  );
+  await run(FIRST_HEAD);
+  assert.equal(statuses.get(FIRST_HEAD), 'pending');
+  pulls.pop();
+  assert.deepEqual(
+    await discover('pull_request_target', { action: 'closed', pull_request: draft }),
+    [FIRST_HEAD],
+  );
+  await run(FIRST_HEAD);
+  assert.equal(statuses.get(FIRST_HEAD), 'success');
+});
+
+test('a draft transition during validation leaves the status pending', async () => {
+  const { pull, statuses, run } = fixture();
+  let reads = 0;
+  await run(FIRST_HEAD, {
+    listPulls: async () => [{ ...pull, draft: ++reads > 1 }],
+  });
+  assert.equal(statuses.get(FIRST_HEAD), 'pending');
+});
