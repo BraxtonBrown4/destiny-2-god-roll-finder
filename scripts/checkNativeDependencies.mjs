@@ -1,11 +1,13 @@
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import watcher from '@parcel/watcher';
 
 if (process.platform === 'darwin') {
-  await import('fsevents');
-  console.log('Loaded the fsevents native binding.');
+  const require = createRequire(import.meta.url);
+  require('fsevents');
+  process.stdout.write('Loaded the fsevents native binding.\n');
 }
 
 const directory = await mkdtemp(join(tmpdir(), 'watcher-ci-'));
@@ -36,7 +38,7 @@ try {
   await writeFile(probeFile, 'native watcher probe');
   const { error } = await event;
   if (error) throw error;
-  console.log('Received an @parcel/watcher file creation event.');
+  process.stdout.write('Received an @parcel/watcher file creation event.\n');
 } finally {
   clearTimeout(timeout);
   try {
