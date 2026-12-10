@@ -59,12 +59,12 @@ Run `node --test scripts/checkNames.test.mjs` to verify the fixtures and CLI exi
 - Prefer clear functions with one responsibility, guard clauses when helpful, and named constants for meaningful repeated literals. Do not impose arbitrary line-count limits; review complexity and duplication rather than splitting code purely to satisfy metrics.
 - Comments explain why, not obvious syntax. Keep comments and documentation aligned with behavior.
 
-### Formatting enforcement (approved; implementation pending)
+### Formatting enforcement (approved)
 
 - Use Prettier, ESLint and EditorConfig. Provide `npm run lint`, `npm run lint:fix`, `npm run format` and `npm run format:check`; CI runs the non-mutating checks and fails on violations.
 - Use standard formatting and linting configuration in version control. Review subjective readability and complexity rather than imposing arbitrary file/function lengths.
 
-Run `npm run lint` for the Expo ESLint rules and TypeScript-aware checks, and `npm run lint:fix` to apply automatic fixes. Run `node scripts/verify-eslint.cjs` after changing the lint configuration to verify the rules with passing and failing examples. ESLint checks React Hooks, unused bindings, unsafe TypeScript operations, unexplained suppressions, unhandled promises, `var` and `debugger` statements. Keep any `@ts-expect-error` or ESLint suppression specific and explain why it is needed. Prettier configuration and required CI enforcement are pending.
+Run `npm run lint` for the Expo ESLint rules and TypeScript-aware checks, and `npm run lint:fix` to apply automatic fixes. Run `node scripts/verify-eslint.cjs` after changing the lint configuration to verify the rules with passing and failing examples. ESLint checks React Hooks, unused bindings, unsafe TypeScript operations, unexplained suppressions, unhandled promises, `var` and `debugger` statements. Keep any `@ts-expect-error` or ESLint suppression specific and explain why it is needed. Prettier and EditorConfig are configured for local use. The PR validation workflow runs the formatting check on Linux. Complete CI wiring and required merge enforcement are tracked in [#22](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/22) and [#23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23).
 
 #### ESLint compatibility and upgrade path
 
