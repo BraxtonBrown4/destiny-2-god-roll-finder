@@ -275,6 +275,16 @@ Maintain documentation in Git alongside the implementation; update it in the sam
 - Linux PR validation runs the documentation and lint commands. PR issue evidence validation checks acceptance-criteria evidence fields. Review documentation accuracy, relevance and completeness manually.
 - No separate paid documentation platform required; keep Git as the source of truth and link optional design references rather than duplicating them in a separate design document.
 
+### Markdown tooling security
+
+The owner-approved npm override pins KaTeX 0.19.1 only under `markdownlint@0.42.2` and
+`micromark-extension-math@3.1.0`. The math extension declares KaTeX `^0.16.0`, which excludes
+the patched version for [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7).
+Reassess the override when upgrading markdownlint-cli2, markdownlint or the math extension. Remove
+it once the upstream toolchain resolves an unaffected KaTeX release without the override. Verify
+a strict lockfile install, Markdown lint and math rendering, documentation regressions, and zero
+vulnerabilities in both full and production npm audits before removing it.
+
 ## 11. Automated enforcement and quality gates (Standard #8 approved; implementation pending)
 
 - Use GitHub Actions and protected `main` / rulesets to require PRs and passing checks. Use the existing public repository on GitHub Free; verify that the required protections can be enforced. If hard protection is unavailable on the chosen plan, obtain explicit approval for a solution before feature development; reporting failures alone is not equivalent. No paid tools or upgrades without approval.
