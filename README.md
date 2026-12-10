@@ -23,10 +23,11 @@ An independent mobile application for searching Destiny 2 weapons, perks, and go
 ```bash
 nvm use
 npm ci
-npx expo start
+npm start
 ```
 
-Scan the generated QR code to open the application in Expo Go.
+Scan the generated QR code to open the application in Expo Go. The scaffold runs without environment
+variables. See [Architecture](ARCHITECTURE.md#planned-data-flow) for planned Bungie configuration.
 
 ## Ticket worktree workflow
 
@@ -157,6 +158,9 @@ device tests, Maestro, additional security checks, and branch protection are tra
 
 - [MVP Requirements](./MVP.md)
 - [Coding Standards](./CODING_STANDARDS.md)
+- [Architecture](./ARCHITECTURE.md)
+- [Testing Guide](./TESTING.md)
+- [Changelog](./CHANGELOG.md)
 
 ## Project Status
 

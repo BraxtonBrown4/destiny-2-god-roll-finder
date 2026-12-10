@@ -10,6 +10,7 @@ import {
 
 const STATUS_CONTEXT = 'issue-evidence/metadata';
 const HEAD_SHA = /^[a-f0-9]{40}$/;
+const RETIRED = Symbol('No open PR into main');
 
 function targetsMain(pull, repository) {
   return (
@@ -60,7 +61,7 @@ export async function discoverHeads({ eventName, event, repository, listPulls })
 
 async function validateSnapshot({ sha, repository, listPulls, loadIssue }) {
   const pulls = (await listPulls()).filter((pull) => pull.head.sha === sha);
-  if (!pulls.length) throw new Error('No open PR into main has this head.');
+  if (!pulls.length) return RETIRED;
   // Commit statuses are shared by head SHA. A draft must never confer a green status.
   if (pulls.some((pull) => pull.draft)) return null;
   const issues = new Map();
@@ -91,6 +92,10 @@ export async function revalidateHead(options) {
   await publish('pending', 'Revalidating current PR metadata and linked issues');
   try {
     const before = await validateSnapshot(options);
+    if (before === RETIRED) {
+      await publish('failure', 'Metadata retired: no open PR targeting main has this head');
+      return;
+    }
     const after = before === null ? null : await validateSnapshot(options);
     if (before === null || after === null) {
       await publish('pending', 'Draft PR: issue evidence deferred until ready for review');

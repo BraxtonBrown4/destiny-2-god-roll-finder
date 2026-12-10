@@ -39,6 +39,7 @@ Closes #13
   const pulls = [pull];
   const statuses = new Map();
   const publications = [];
+  const descriptions = [];
   const listPulls = async () => structuredClone(pulls);
   const loadIssue = async () => structuredClone(issue);
   const run = (sha, overrides = {}) =>
@@ -47,15 +48,16 @@ Closes #13
       repository: REPOSITORY,
       listPulls,
       loadIssue,
-      publish: async (status) => {
+      publish: async (status, description) => {
         statuses.set(sha, status);
         publications.push(status);
+        descriptions.push(description);
       },
       ...overrides,
     });
   const discover = (eventName, event) =>
     discoverHeads({ eventName, event, repository: REPOSITORY, listPulls });
-  return { issue, pull, pulls, statuses, publications, body, run, discover };
+  return { issue, pull, pulls, statuses, publications, descriptions, body, run, discover };
 }
 
 test('a PR body edit supersedes its successful status on the same SHA', async () => {
@@ -179,15 +181,98 @@ test('issue title edits do not route PRs, while issue state changes do', async (
   await assert.rejects(run(FIRST_HEAD), /must resolve to an open issue/);
 });
 
-test('retired heads fail, and a checkbox-only change preserves the criterion fingerprint', async () => {
-  const { issue, pull, statuses, run } = fixture();
+test('a checkbox-only change preserves the criterion fingerprint', async () => {
+  const { issue, statuses, run } = fixture();
   await run(FIRST_HEAD);
   issue.body = issue.body.replace('[ ]', '[x]');
   await run(FIRST_HEAD);
   assert.equal(statuses.get(FIRST_HEAD), 'success');
+});
+
+for (const merged of [false, true]) {
+  test(`${merged ? 'merged' : 'closed'} PR events retire success without a workflow error`, async () => {
+    const { pull, pulls, publications, descriptions, run, discover } = fixture();
+    await run(FIRST_HEAD);
+    pulls.pop();
+    const heads = await discover('pull_request_target', {
+      action: 'closed',
+      pull_request: { ...pull, state: 'closed', merged },
+    });
+    assert.deepEqual(heads, [FIRST_HEAD]);
+    await run(heads[0]);
+    assert.deepEqual(publications, ['pending', 'success', 'pending', 'failure']);
+    assert.match(descriptions.at(-1), /Metadata retired: no open PR targeting main/);
+  });
+}
+
+test('a delayed event retires metadata for an outdated head', async () => {
+  const { pull, statuses, run } = fixture();
+  await run(FIRST_HEAD);
   pull.head.sha = NEXT_HEAD;
-  await assert.rejects(run(FIRST_HEAD), /No open PR/);
+  await run(FIRST_HEAD);
   assert.equal(statuses.get(FIRST_HEAD), 'failure');
+});
+
+test('a closure event validates remaining open PRs sharing the head', async () => {
+  const { pull, pulls, statuses, run, discover } = fixture();
+  const remaining = { ...pull, number: 21 };
+  pulls.splice(0, 1, remaining);
+  const heads = await discover('pull_request_target', {
+    action: 'closed',
+    pull_request: pull,
+  });
+  assert.deepEqual(heads, [FIRST_HEAD]);
+  await run(heads[0]);
+  assert.equal(statuses.get(FIRST_HEAD), 'success');
+
+  remaining.body = '';
+  await assert.rejects(run(heads[0]), /Linked issue/);
+  assert.equal(statuses.get(FIRST_HEAD), 'failure');
+});
+
+test('a reopened PR must validate fresh evidence after its head is retired', async () => {
+  const { pull, pulls, statuses, run, discover } = fixture();
+  await run(FIRST_HEAD);
+  pulls.pop();
+  await run(FIRST_HEAD);
+  const body = pull.body;
+  pull.body = '';
+  pulls.push(pull);
+  const heads = await discover('pull_request_target', { action: 'reopened', pull_request: pull });
+  assert.deepEqual(heads, [FIRST_HEAD]);
+  await assert.rejects(run(heads[0]), /Linked issue/);
+  assert.equal(statuses.get(FIRST_HEAD), 'failure');
+  pull.body = body;
+  await run(heads[0]);
+  assert.equal(statuses.get(FIRST_HEAD), 'success');
+});
+
+test('losing the remaining PR between snapshots fails closed', async () => {
+  const { pull, statuses, descriptions, run } = fixture();
+  let reads = 0;
+  await assert.rejects(
+    run(FIRST_HEAD, { listPulls: async () => (++reads === 1 ? [pull] : []) }),
+    /changed during validation/,
+  );
+  assert.equal(statuses.get(FIRST_HEAD), 'failure');
+  assert.match(descriptions.at(-1), /validation failed/);
+});
+
+test('a pull-list API error is a workflow failure, even on an apparently retired head', async () => {
+  const { pull, pulls, statuses, descriptions, run, discover } = fixture();
+  await run(FIRST_HEAD);
+  pulls.pop();
+  const [head] = await discover('pull_request_target', { action: 'closed', pull_request: pull });
+  await assert.rejects(
+    run(head, {
+      listPulls: async () => {
+        throw new Error('Pull list API unavailable');
+      },
+    }),
+    /Pull list API unavailable/,
+  );
+  assert.equal(statuses.get(FIRST_HEAD), 'failure');
+  assert.match(descriptions.at(-1), /validation failed/);
 });
 
 test('routine draft events defer evidence checks until ready for review', async () => {
