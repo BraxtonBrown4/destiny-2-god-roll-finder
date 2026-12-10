@@ -1,0 +1,80 @@
+name: PR validation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-validation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validation (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux
+            runner: ubuntu-24.04
+          - platform: macOS
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Verify the pinned toolchain
+        env:
+          EXPECTED_NPM_VERSION: '11.21.3'
+        run: |
+          uname -sm
+          node -p 'process.version + " " + process.platform + "/" + process.arch'
+          npm_version="$(npm --version)"
+          echo "npm $npm_version"
+          if [[ "$npm_version" != "$EXPECTED_NPM_VERSION" ]]; then
+            echo "::error::Expected npm $EXPECTED_NPM_VERSION bundled with the pinned Node.js release, found $npm_version."
+            exit 1
+          fi
+      - name: Install locked dependencies with strict peer and lifecycle policies
+        id: install
+        run: npm ci --strict-peer-deps --strict-allow-scripts
+      - name: Verify native dependency compatibility
+        run: node scripts/checkNativeDependencies.mjs
+      - name: Run Jest and report coverage
+        run: npm run test:ci
+      - name: Run Node regression tests
+        run: node --test scripts/*.test.mjs
+      - name: Check types
+        if: runner.os == 'Linux'
+        run: npm run typecheck
+      - name: Lint source
+        if: runner.os == 'Linux'
+        run: npm run lint
+      - name: Verify ESLint rules against fixtures
+        if: runner.os == 'Linux'
+        run: node scripts/verify-eslint.cjs
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: npm run format:check
+      - name: Check naming
+        if: runner.os == 'Linux'
+        run: npm run check:names
+      - name: Check architecture
+        if: runner.os == 'Linux'
+        run: npm run check:architecture
+      - name: Audit all dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
+        run: npm audit
+      - name: Audit production dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
+        run: npm audit --omit=dev

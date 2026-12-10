@@ -31,6 +31,12 @@ export async function discoverHeads({ eventName, event, repository, listPulls })
   if (eventName === 'pull_request_target') {
     const pull = event.pull_request;
     if (!pull || !targetsMain(pull, repository)) return [];
+    // Defer routine draft-only events. Check current data for delayed events or shared heads.
+    const transition = ['converted_to_draft', 'closed', 'ready_for_review'].includes(event.action);
+    if (pull.draft && !transition) {
+      const pulls = await listPulls();
+      if (!pulls.some((current) => current.head.sha === pull.head.sha && !current.draft)) return [];
+    }
     // Include the event head so delayed runs can retire a result for it.
     return [pull.head.sha];
   }
@@ -40,7 +46,9 @@ export async function discoverHeads({ eventName, event, repository, listPulls })
     const pulls = await listPulls();
     return [
       ...new Set(
-        pulls.filter((pull) => referencesIssue(pull, number)).map((pull) => pull.head.sha),
+        pulls
+          .filter((pull) => !pull.draft && referencesIssue(pull, number))
+          .map((pull) => pull.head.sha),
       ),
     ];
   }
@@ -53,10 +61,11 @@ export async function discoverHeads({ eventName, event, repository, listPulls })
 async function validateSnapshot({ sha, repository, listPulls, loadIssue }) {
   const pulls = (await listPulls()).filter((pull) => pull.head.sha === sha);
   if (!pulls.length) throw new Error('No open PR into main has this head.');
+  // Commit statuses are shared by head SHA. A draft must never confer a green status.
+  if (pulls.some((pull) => pull.draft)) return null;
   const issues = new Map();
   const snapshot = [];
   for (const pull of pulls.sort((left, right) => left.number - right.number)) {
-    if (pull.draft) throw new Error(`PR #${pull.number} is a draft.`);
     const titleError = validatePrTitle(pull.title);
     if (titleError) throw new Error(`PR #${pull.number}: ${titleError}`);
     await validateIssueEvidence({
@@ -82,7 +91,11 @@ export async function revalidateHead(options) {
   await publish('pending', 'Revalidating current PR metadata and linked issues');
   try {
     const before = await validateSnapshot(options);
-    const after = await validateSnapshot(options);
+    const after = before === null ? null : await validateSnapshot(options);
+    if (before === null || after === null) {
+      await publish('pending', 'Draft PR: issue evidence deferred until ready for review');
+      return;
+    }
     if (before !== after) throw new Error('PR or issue metadata changed during validation.');
     await publish('success', 'Current issue evidence metadata passed');
   } catch (error) {
