@@ -9,7 +9,8 @@
 
 ## Isolated parallel work
 
-- Start with at most two concurrent top-level Codex implementation sessions, in addition to ChatGPT coordinating, reviewing and handling non-conflicting GitHub changes. This is a project policy, not a product limit. Increase concurrency with owner agreement when enough independent tickets are ready and usage and review capacity permit.
+- Codex Cloud is the provisional default for implementation; use local development for native/device checks or when Cloud is unsuitable. ChatGPT coordinates, reviews and handles non-conflicting GitHub changes; the owner approves each merge.
+- Start with at most two concurrent top-level Codex implementation sessions, in addition to ChatGPT coordination. Keep at most two active ticket implementation lanes initially, including when a parent delegates independent tickets to subagents. This is a project policy, not a product limit. Increase concurrency with owner agreement when enough independent tickets are ready and usage and review capacity permit.
 - Prefer one implementation agent per ticket. Use specialized subagents only for clearly independent, bounded work where the expected benefit outweighs usage; the parent remains responsible for scope, coordinating edits and verification. Do not create additional independent ticket lanes without coordination.
 - Choose independent issues only after reviewing their dependencies and likely changed files. Never allow concurrent agents or subagents to modify the same shared files without coordination. Keep shared configuration, dependency lockfiles, database schema, common interfaces and documentation under one active writer at a time.
 - Use included Codex usage only. Parallel sessions and subagents can consume the allowance faster. Check remaining usage (for example, CLI `/status`) and reduce concurrency or pause new work near the limit. Do not switch to paid API usage, buy credits, or enable additional spending without explicit owner approval.
@@ -26,7 +27,7 @@
   Substitute the assigned issue's branch and directory; do not execute the example for an existing branch. Install dependencies only as needed for that worktree. Do not switch, reset, clean or delete another active worktree or branch. Do not overwrite uncommitted changes.
 
 - For routine local worktree setup, verified post-merge cleanup, and project status changes, use the [ticket workflow commands](README.md#ticket-worktree-workflow).
-- The existing optional Codex Cloud environment named `destiny-2-god-roll-finder` provides another isolated workspace. Its instructions supplement these repository requirements; it is not required and this chat cannot submit tasks to it directly.
+- Use the existing Codex Cloud environment named `destiny-2-god-roll-finder` for isolated implementation tasks. Its instructions supplement these repository requirements. The owner can relay assignments and handoffs when ChatGPT cannot submit Cloud tasks directly. The local worktree commands remain available as a fallback; verify their live Project integration when needed.
 - Before review and again if the base changes before merge, incorporate current main using an agreed safe Git strategy and rerun affected checks. Do not force push or resolve conflicting concurrent edits without coordination. Merge one PR at a time.
 
 ## Efficiency and blocked work
