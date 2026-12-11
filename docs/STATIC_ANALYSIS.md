@@ -59,11 +59,9 @@ conditions for small changes. The samples were large enough to evaluate both con
   A sample-only reporting step failed after the scanner passed. That step is absent from the implementation.
 - [Negative sample #115](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/115)
   failed the scanner and Linux validation at `cb4b9ee` on 55.8% duplication. Coverage was 100%
-  and the other five gate conditions passed. Keep the under-covered sample separate under #17.
+  and the other five gate conditions passed.
 
-After merge, verify the first CI analysis on `main` against the merged SHA. Record the LCOV
-import and gate result to establish the target baseline. The earlier automatic main analysis
-reported gate status `NONE`. Required-check protection verification remains under #23.
+Required-check protection verification remains under #23.
 
 ## First CI-based main analysis
 
@@ -74,8 +72,57 @@ returned one open New Code finding, `javascript:S4036` at [the documentation che
 Reliability, maintainability, duplication and hotspot review passed. The main gate response did
 not include a coverage condition.
 The checker now calls system Git at `/usr/bin/git` on Linux and macOS and continues to read staged
-paths. Its regression fixtures run with an empty `PATH`. #16 remains open until a later main scan
-passes the gate at the remediated revision.
+paths. Its regression fixtures run with an empty `PATH`. The [remediated main run](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/48900178416)
+at `868d804a4041bbadc116d48fc8cb1fa50ebaa942` passed the required LCOV and scanner gate steps,
+and the [Sonar check for that SHA](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/runs/150389755853)
+confirmed the pass. [Issue #16 verifies the baseline and records closure](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/16#issuecomment-7639103799).
+
+## New-code coverage
+
+Run the pinned toolchain and Jest coverage command from the repository root.
+
+```sh
+nvm use
+npm ci --strict-peer-deps --strict-allow-scripts
+npm run test:ci
+```
+
+Inspect `coverage/coverage-summary.json` for per-file and aggregate coverage and `coverage/lcov.info`
+for the application source entries and line and branch hits. The local report measures
+application source in `src/`. The hosted Linux validation job sends the same LCOV to
+SonarQube Cloud and applies the 80% New Code coverage condition to the PR analysis against its
+target branch. The Sonar PR analysis identifies the analyzed revision, gate condition and
+actual value when measurable. For small changes Sonar may omit the coverage condition. In
+that case record its absence and retain direct test evidence.
+
+Jest sources exclude declarations. Sonar classifies tests apart from production sources and
+excludes declarations and synthetic tooling fixtures. The `scripts/**` coverage exclusion
+reflects the separate Node regression suite, which emits no Jest LCOV. Those scripts remain
+in the static analysis scope unless another documented source exclusion applies.
+
+The [covered sample #114](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/114)
+measured 100% New Code coverage at `0bbf02c4bf538bb1b6ce677553b60e3a64f2a9f9` against the
+80% minimum. The [under-covered sample #117](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/117)
+at `3629db0fd01f7b8de0c613faacb1888d2763227f` passed Jest locally and hit two of 26
+lines and one of 25 branches in the fixture's LCOV record. Its hosted gate result is
+pending. Keep the disposable fixture out of the implementation branch.
+
+## Critical behavior test mapping
+
+Use the named automated assertions or manual evidence in the implementing PR's acceptance
+criteria table. The bootstrap scaffold has one application smoke test. The feature rows below
+describe test expectations for the linked future implementation tickets.
+
+| Behavior                                                | Direct evidence                                                                                                                                                                                                                                                | Status                                                                                                                                                                                                                                               |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opening the app at Home                                 | [Home route integration test](../tests/integration/homeRoute.integration.test.tsx) asserts the root pathname and visible God Roll Finder title.                                                                                                                | Verified in Jest.                                                                                                                                                                                                                                    |
+| Manual weapon name search and Finder filter application | Component tests assert that typing and filter edits leave results unchanged until submission. Test matching results, successful empty results, query failure and retry. Exercise the query against deterministic SQLite data once the native harness is ready. | Planned in [#47](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/47), [#55](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/55) and [#19](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/19). |
+| Column-specific valid perk combinations                 | Deterministic unit and SQLite cases assert a valid cross-column roll matches, choices from the wrong column or incompatible pools fail, and normal and enhanced counterparts count as one logical selection.                                                   | Planned in [#54](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/54) and [#31](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/31).                                                                              |
+| Manifest update and recovery                            | Native integration tests retain the prior valid data after a failed update or interrupted restart. Built-app flows verify usable previous data, skip and retry behavior, and recovery after a valid update.                                                    | Planned in [#42](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/42) and [#72](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/72).                                                                              |
+
+The [search normalization fixture](../tests/fixtures/normalizeSearchQuery.test.ts) tests
+whitespace, case and blank input on a synthetic helper. Production queries have their own
+acceptance evidence when implemented.
 
 ## Initial finding review
 
