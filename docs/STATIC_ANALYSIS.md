@@ -9,9 +9,11 @@ tracks the new-code coverage verification and critical-behavior test mapping.
 The owner selected the public-project OSS plan in the US region, scoped GitHub App access
 to this repository and configured the repository Actions secret `SONAR_TOKEN`. The project
 is [BraxtonBrown4_destiny-2-god-roll-finder](https://sonarqube.us/dashboard?id=BraxtonBrown4_destiny-2-god-roll-finder)
-in organization `braxtonbrown4`. Confirm the plan's current limits and switch the project
-from automatic analysis to CI-based analysis in SonarQube Cloud. Keep the token scoped to
-analysis and rotate it through GitHub Actions if needed.
+in organization `braxtonbrown4`. The owner confirmed the OSS plan and group-based project
+permissions. Members can administer issues and security hotspots. Owners can administer
+the project and execute analysis. CI-based PR analysis has been verified on this plan,
+using standard public-repository runners without a paid upgrade. Keep the token scoped
+to analysis and rotate it through GitHub Actions if needed.
 
 [PR validation](../.github/workflows/pr-validation.yml) uses standard public-repository
 runners and a read-only GitHub workflow token. Linux checks out the PR head with full Git
@@ -43,25 +45,25 @@ the reported application paths. Do not exclude application code to improve new-c
 
 ## Quality gate and evidence
 
-Confirm the selected quality gate enforces applicable new-code reliability, security and
-maintainability conditions and review of all new security hotspots. Record the actual gate,
-hotspot review permission, plan limits and any condition the OSS plan cannot enforce.
-Use a maximum of 3% new-code duplication. Coordinate the minimum 80% new-code coverage
-condition and samples with #17.
+The [hosted gate report](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/48814765735)
+confirmed six evaluated new-code conditions on both disposable samples. The gate requires A
+ratings for reliability, security and maintainability, at least 80% coverage, no more than
+3% duplication and 100% security hotspot review. Sonar can skip coverage and duplication
+conditions for small changes. The samples were large enough to evaluate both conditions.
 
-1. Confirm the current `main` baseline and record its SHA. Verify that PR analysis matches
-   the submitted head, that LCOV imported and that **Validation (Linux)** returned the gate.
-2. Use an isolated draft PR with at least 20 new lines and 20 new lines to cover. Run a
-   covered, nonduplicated sample. Record the actual per-condition metrics and gate output.
-   Confirm the coverage and duplication conditions were evaluated. Sonar can ignore either
-   condition below its respective small-change threshold.
-3. In a disposable negative sample, add two copies of a covered TypeScript block with at
-   least 10 consecutive duplicated statements and enough new lines to exercise the gate.
-   Confirm measured duplication exceeds 3%, the duplication condition fails, and the Linux
-   check fails on the same SHA. Keep the coverage sample independently testable under #17.
-4. Record analysis and Actions links, SHA, metrics, cost and limitations for both samples.
-   Keep fixture commits out of the implementation PR. Check the main CI baseline after
-   merge and verify required check protection separately.
+- [PR #100 analysis](https://sonarqube.us/dashboard?id=BraxtonBrown4_destiny-2-god-roll-finder&pullRequest=100)
+  and [hosted platform validation](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/48809831068)
+  verified PR analysis, SCM revision and Jest LCOV import on `1baaaa2`.
+- [Positive sample #114](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/114)
+  passed the scanner and gate at `0bbf02c` with 100% new-code coverage and 0% duplication.
+  A sample-only reporting step failed after the scanner passed. That step is absent from the implementation.
+- [Negative sample #115](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/115)
+  failed the scanner and Linux validation at `cb4b9ee` on 55.8% duplication. Coverage was 100%
+  and the other five gate conditions passed. Keep the under-covered sample separate under #17.
+
+After merge, verify the first CI analysis on `main` against the merged SHA. Record the LCOV
+import and gate result to establish the target baseline. The earlier automatic main analysis
+reported gate status `NONE`. Required-check protection verification remains under #23.
 
 ## Initial finding review
 
@@ -80,6 +82,6 @@ The owner recorded seven security and two reliability findings from automatic an
 | [Naming validator Git lookup](../scripts/checkNames.mjs#L197)                     | Low security                           | This independent entry point uses the same fixed index query and no shell. Repository names are parsed from NUL-delimited output and do not select the executable or arguments. PATH is inherited from the caller. Preserve staged-path behavior and use a trusted PATH rather than a repository-relative Git executable.                                                                                                                           |
 | [Git metadata validator executable lookup](../scripts/validateGit.mjs#L14)        | Low security                           | The host PATH selects Git. The CLI resolves caller-provided refs with `--end-of-options`, then builds the log range from resolved commit IDs and passes an argument array without a shell. The privileged evidence workflow imports only the title validator, which never calls Git. Preserve option separation and use trusted Git provisioning in CI or privileged environments.                                                                  |
 
-Review and reproduce the two parser reliability cases in a dedicated hardening change.
+Address the two parser reliability findings in a dedicated hardening change.
 The other findings have context-dependent trust assumptions. No Sonar finding was dismissed,
 suppressed or marked fixed by this review.
