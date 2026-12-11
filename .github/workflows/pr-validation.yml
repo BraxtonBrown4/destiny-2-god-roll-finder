@@ -107,3 +107,16 @@ jobs:
           scannerVersion: '8.5.0.16571'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      - name: Print public Sonar gate conditions for this sample analysis
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          report=.scannerwork/report-task.txt
+          test -s "$report"
+          task_id=$(sed -n 's/^ceTaskId=//p' "$report")
+          test -n "$task_id"
+          analysis_id=$(curl --fail --silent --show-error --max-time 15 --get \
+            https://sonarqube.us/api/ce/task --data-urlencode "id=$task_id" | jq -er '.task.analysisId')
+          curl --fail --silent --show-error --max-time 15 --get \
+            https://sonarqube.us/api/qualitygates/project_status \
+            --data-urlencode "analysisId=$analysis_id" |
+            jq --arg analysis "$analysis_id" '{analysisId:$analysis, projectStatus}'
