@@ -28,7 +28,12 @@ function createRepository(context) {
 
 function check(cwd) {
   execFileSync('git', ['add', '.'], { cwd });
-  return spawnSync(process.execPath, [checker], { cwd, encoding: 'utf8' });
+  // The checker uses the system Git path on Linux and macOS.
+  return spawnSync(process.execPath, [checker], {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: '' },
+  });
 }
 
 test('accepts local links and images, reference links, duplicate headings and unchecked external URLs', (context) => {
