@@ -18,6 +18,7 @@ node scripts/verify-eslint.cjs
 npm run format:check
 npm run check:names
 npm run check:architecture
+npm run check:docs
 node --test scripts/*.test.mjs
 node scripts/checkNativeDependencies.mjs
 npm run test:ci
@@ -42,8 +43,7 @@ evidence, see the [README](README.md#git-conventions) and the
 
 Use deterministic fixtures in required CI. For device and simulator evidence, record the app build,
 OS version, device or simulator model, toolchain and observed behavior. The initial iPhone Expo Go
-smoke launch is recorded in the MVP. The iPhone and iPad matrix and Android feasibility are
-tracked in [#18](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/18) and
+smoke launch is recorded in the MVP. Android feasibility is tracked separately in
 [#20](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/20).
 
 `npm run test:ci` runs Jest noninteractively and measures application source under `src/`. It prints
@@ -51,12 +51,86 @@ coverage and writes `coverage/coverage-summary.json` and `coverage/lcov.info`. T
 new-code coverage target and exclusions are tracked in
 [#17](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/17).
 
+## iPhone and iPad compatibility
+
+For [#18](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/18), the minimum
+deployment target is iOS and iPadOS 16.4. The Expo 58.1.2 native template and the owner's Xcode
+target settings both show 16.4. The current test target is 27.2, using Xcode 27.2 with the 27.2
+simulator runtime and an available physical iPhone on 27.2.1. Recheck the effective minimum
+when adding native dependencies.
+
+The scaffold sets portrait and enables tablet support in [`app.json`](app.json). Expo's resolved
+native settings include portrait and upside-down portrait on iPhone and both portrait and
+landscape orientations with multitasking on iPad. The release matrix calls for upright portrait
+on iPhone and portrait, landscape and a resized window on iPad. Check safe areas, title
+visibility, clipping and layout at larger accessibility text sizes. Recheck keyboard, scrolling
+and touch targets as applicable when the relevant screens exist.
+
+| Target                | OS and device                                | Bootstrap evidence              |
+| --------------------- | -------------------------------------------- | ------------------------------- |
+| Minimum compact phone | iOS 16.4, iPhone SE (3rd generation)         | Untested                        |
+| Minimum large phone   | iOS 16.4, iPhone 14 Plus                     | Untested                        |
+| Minimum tablet        | iPadOS 16.4, iPad (10th generation)          | Untested                        |
+| Current compact phone | iOS 27.2, iPhone 17e simulator               | Native Debug Home screen passed |
+| Current large phone   | iOS 27.2, iPhone 18 Pro Max simulator        | Native Debug Home screen passed |
+| Current tablet        | iPadOS 27.2, iPad Pro 13-inch (M5) simulator | Native Debug Home screen passed |
+| Physical iPhone       | iOS 27.2.1, iPhone17,3 model identifier      | Native Debug Home screen passed |
+| Physical iPad         | Supported iPad, subject to availability      | Untested                        |
+
+### December 11, 2026 native evidence
+
+The owner tested the scaffold from `f49ef0bba80061e0a83b9fc764beda2b73ecd9d7` with app version
+1.0.0, Expo 58.1.2, React Native 0.88.2, Xcode 27.2 (27B52) and CocoaPods 1.17.0. The strict
+npm install passed. The same Debug simulator build displayed `God Roll Finder` on all three
+simulators. The owner installed and launched a separate Debug build on the physical iPhone
+using Xcode and free Personal Team signing.
+
+The initial simulator development-URL launch timed out (`simctl openurl` exit 60). The owner
+restarted the Mac, booted simulators serially and used `npx expo start --dev-client --localhost`
+with the simulator build. The exact timeout cause was not established. Xcode 27.2 exposes
+`DeviceHub.app` in its Applications directory. An unrelated iPad Calendar crash did not prevent
+the scaffold smoke. The simulator build reported one ExpoModulesCore access-level warning.
+
+On the physical phone, the initial dyld cache copy error coincided with low Mac storage.
+The first native launch also lacked a JavaScript bundle URL. The owner subsequently confirmed
+the screen rendered. The exact successful Metro connection procedure was not logged, and the
+88 warnings displayed after the physical build were not individually reviewed.
+
+- [Simulator evidence](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/18#issuecomment-7633613469)
+- [Physical iPhone evidence](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/18#issuecomment-7636069894)
+- [Physical iPhone OS confirmation](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/18#issuecomment-7636132761)
+
+These passes cover the Home screen on the four listed targets. Keep 16.4 runtime execution,
+a physical iPad, additional orientation and multitasking scenarios, larger accessibility text,
+and terminate/relaunch checks recorded as untested. The tests used Debug builds with the
+development workflow. Release builds and supported OS versions outside these tested rows
+still need coverage where applicable.
+
+### Repeat the native smoke
+
+On a local Mac, use the pinned dependencies from the local checks above. Record the versions
+and selected devices using `xcodebuild -version`, `xcrun simctl list runtimes available` and
+`xcrun simctl list devices available`. Use `npx expo run:ios --device` to build and select the
+target. For simulator reuse, boot one target at a time, install the simulator build with
+`simctl install` and open its development URL with local Metro running. For the physical iPhone,
+enable Developer Mode, use Xcode local automatic signing with a Personal Team and trust the
+local development certificate when required. Check device connectivity to Metro for Debug
+launches. Keep generated native files and personal signing information local.
+
+For each run, record the Git SHA, app build, toolchain, model, OS, launch type and result.
+Repeat affected rows after Expo SDK, native dependency, layout or OS-support changes. Run the
+full minimum/current matrix before release, using a compatible Xcode runtime or a device on
+16.4 for minimum coverage. The standard `macos-15` CI job runs Node-level checks within a
+15-minute timeout. Its [published runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md)
+does not list 16.4 or 27.2 runtimes. Use local Xcode for native checks. Free Personal Team
+signing is subject to Apple's device and provisioning limits.
+
 ## Bootstrap limits and cost
 
 The [PR validation workflow](.github/workflows/pr-validation.yml) runs on free standard Linux and
 macOS runners for the public repository. The macOS job runs the native dependency probe, Jest and
 Node regressions. Linux also runs type checking, lint and its fixtures, formatting, naming,
-architecture and both npm audits. The simulator and device checks use local tooling first. Expo Go
+architecture, documentation validation and both npm audits. The simulator and device checks use local tooling first. Expo Go
 only supports its bundled native modules, and local iOS signing has free-account limitations.
 Paid device farms and cloud builds require explicit approval.
 
