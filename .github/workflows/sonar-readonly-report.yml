@@ -31,28 +31,22 @@ jobs:
             --data-urlencode 'branch=main' --data-urlencode 'ps=1' |
             jq -ce '.analyses[0] | {date,revision}')
           notice "Sonar main latest analysis: $recent"
-          issues=$(request issues/search --data-urlencode "componentKeys=$PROJECT" \
-            --data-urlencode 'branch=main' --data-urlencode 'inNewCodePeriod=true' \
-            --data-urlencode 'ps=100')
-          jq -e '.issues | type == "array"' <<< "$issues" > /dev/null
-          total=$(jq -er '.paging.total // .total' <<< "$issues")
-          (( total <= 100 ))
-          notice "Sonar main New Code issue count: $total"
-          while IFS= read -r row; do
-            notice "Sonar main New Code issue: $row"
-          done < <(jq -c --arg prefix "$PROJECT:" '.issues[] | {
-            ruleId: .rule,
-            severity: .severity,
-            status: .status,
-            impacts: (.impacts // [] | map({softwareQuality, severity})),
-            type: .type,
-            file: (.component | ltrimstr($prefix)),
-            line: (.line // .textRange.startLine // null),
-            description: .message
-          }' <<< "$issues")
           gate=$(request qualitygates/project_status --data-urlencode "projectKey=$PROJECT" \
             --data-urlencode 'branch=main' |
             jq -ce '.projectStatus | {status, ignoredConditions, period, conditions: [
               .conditions[]? | {metricKey, comparator, errorThreshold, actualValue, status}
             ]}')
           notice "Sonar main quality gate: $gate"
+          issues=$(request issues/search --data-urlencode "componentKeys=$PROJECT" \
+            --data-urlencode 'branch=main' --data-urlencode 'sinceLeakPeriod=true' \
+            --data-urlencode 'ps=100')
+          jq -e '.issues | type == "array"' <<< "$issues" > /dev/null
+          total=$(jq -er '.paging.total // .total' <<< "$issues")
+          (( total <= 100 ))
+          notice "Sonar main sinceLeakPeriod issue count: $total"
+          rows=$(jq -c --arg prefix "$PROJECT:" '[
+            .issues[] | select(.status == "OPEN" or .status == "CONFIRMED") |
+            {rule: .rule, severity: .severity, type: .type, date: .creationDate,
+              file: (.component | ltrimstr($prefix)), line: (.line // .textRange.startLine)}
+          ] | sort_by(.date) | reverse' <<< "$issues")
+          notice "Sonar main open and confirmed issue summaries: $rows"
