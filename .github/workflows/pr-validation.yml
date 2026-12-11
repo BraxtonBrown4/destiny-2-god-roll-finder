@@ -1,6 +1,8 @@
 name: PR validation
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
@@ -9,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-validation-${{ github.event.pull_request.number }}
+  group: pr-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,6 +30,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Analyze the PR head and its LCOV against the complete Git history.
+          ref: ${{ runner.os == 'Linux' && github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: ${{ runner.os == 'Linux' && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -78,3 +83,27 @@ jobs:
       - name: Audit production dependencies
         if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
         run: npm audit --omit=dev
+
+      - name: Require an eligible SonarQube Cloud analysis and Jest LCOV
+        if: runner.os == 'Linux'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if [[ "$EVENT_NAME" == pull_request ]] &&
+             [[ "$PR_HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" || "$PR_AUTHOR" == 'dependabot[bot]' ]]; then
+            echo "::error::SonarQube Cloud cannot scan this PR without a trusted same-repository branch. See docs/STATIC_ANALYSIS.md."
+            exit 1
+          fi
+          test -s coverage/lcov.info || {
+            echo "::error::Jest did not produce coverage/lcov.info."
+            exit 1
+          }
+      - name: Run SonarQube Cloud analysis and require a passing quality gate
+        if: runner.os == 'Linux'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          scannerVersion: '8.5.0.16571'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

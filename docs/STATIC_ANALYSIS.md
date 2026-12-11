@@ -1,73 +1,70 @@
 # Static analysis setup
 
 [Issue #16](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/16) tracks
-initial setup. The repository is public and its Jest prerequisite
-[#14](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/14) is closed.
-The scanner configuration is prepared for review. Hosted analysis and gate activation remain
-pending.
+SonarQube Cloud setup. [Issue #17](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/17)
+tracks the new-code coverage verification and critical-behavior test mapping.
 
-## Confirm the free plan before enabling analysis
+## CI and access
 
-1. Verify with the [current SonarQube Cloud plan documentation](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans)
-   and the organization's plan screen that the public project can analyze `main` and PRs within
-   free limits. Record whether the analyzed line limit applies, any analysis or PR quotas, gate
-   customization and hotspot review availability. The Cloud development environment returned
-   HTTP 403 for Sonar pricing, documentation and API requests. Those limits and the project's
-   eligibility remain unverified.
-2. Have the SonarQube Cloud organization owner import or verify the public project, confirm the
-   project and organization keys and select CI-based analysis. Scope the GitHub App installation
-   to this repository. Verify the app's requested permissions and the smallest available scope
-   for the analysis token before granting access. Store the token as an Actions secret and use
-   it only in the scan step. The current GitHub integration returned HTTP 403 when listing secret
-   names, so the presence of the token is unverified.
-3. For CI-based analysis, follow the
-   [official SonarQube Scan action](https://github.com/SonarSource/sonarqube-scan-action#quick-start).
-   Pin the action to a verified commit, use full Git history and disable checkout credential
-   persistence. Run the locked Jest coverage command before the scan. Use a read-only workflow
-   token and a standard public-repository runner. Check the baseline on `main` and analyze PRs
-   targeting `main`, including drafts from same-repository branches.
-4. Verify fork and bot PR behavior before making the scan required. GitHub normally withholds
-   repository secrets from forks and treats Dependabot PRs as fork PRs. Do not expose the scan
-   token to untrusted PR code or switch to a privileged trigger to work around that restriction.
-   Record the supported path for those PRs and ensure a missing scan cannot report a passing gate.
-   Required-check rollout is tracked separately in
-   [the coding standards](../CODING_STANDARDS.md#11-automated-enforcement-and-quality-gates-standard-8-approved-implementation-pending).
+The owner selected the public-project OSS plan in the US region, scoped GitHub App access
+to this repository and configured the repository Actions secret `SONAR_TOKEN`. The project
+is [BraxtonBrown4_destiny-2-god-roll-finder](https://sonarqube.us/dashboard?id=BraxtonBrown4_destiny-2-god-roll-finder)
+in organization `braxtonbrown4`. Confirm the plan's current limits and switch the project
+from automatic analysis to CI-based analysis in SonarQube Cloud. Keep the token scoped to
+analysis and rotate it through GitHub Actions if needed.
 
-If the plan or security constraints prevent adoption, confirm the fallback in [MVP §9.4](../MVP.md#94-code-quality-and-coverage-recommended-tooling-validate-during-bootstrap)
-before activating new checks. The current free checks include TypeScript, ESLint, Prettier and
-Jest coverage. SonarJS rules and a local duplication checker are the specified candidates for
-additional checks. Record the measured differences in new-code duplication and hotspot review.
-No paid service, runner, or plan change is required for the preparation here.
+[PR validation](../.github/workflows/pr-validation.yml) uses standard public-repository
+runners and a read-only GitHub workflow token. Linux checks out the PR head with full Git
+history and credential persistence disabled. It runs Jest once, requires a nonempty LCOV
+report and submits analysis with the pinned scanner and signature verification enabled.
+Only the scan step receives `SONAR_TOKEN`. Pushes to `main` run the same Linux analysis
+to refresh the target baseline. The macOS job continues to validate the PR merge ref.
+
+Use the **Validation (Linux)** check on the submitted SHA for enforcement. The scanner waits
+up to 180 seconds for the analyzed revision's gate. A missing report, unavailable analysis,
+time limit or failing gate fails the job. Before making the check required, verify the
+actual GitHub protection in [#23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23).
+
+GitHub withholds the Actions secret from forks and Dependabot. Linux validation fails
+explicitly for those PRs. A maintainer can inspect the proposed changes and submit them
+through a trusted same-repository branch. Keep the original PR for provenance. No privileged
+PR trigger or credential transfer is used.
 
 ## Analysis scope
 
-[`sonar-project.properties`](../sonar-project.properties) scopes analysis to application source and
-engineering scripts. It classifies colocated and standalone `*.test.*` files as tests. It excludes
-declarations and synthetic validator fixtures from production analysis. Dependencies, generated
-output and template assets sit outside the source roots. Duplication analysis uses the full
-remaining source scope, including engineering scripts.
+[`sonar-project.properties`](../sonar-project.properties) analyzes application code and
+engineering scripts. It classifies `*.test.*` files as tests and excludes declarations and
+synthetic validator fixtures from production analysis. Dependencies, generated output and
+assets sit outside the source roots. Duplication analysis covers all remaining sources.
 
-Run `npm run test:ci` to produce `coverage/lcov.info` for application source. The config excludes
-`scripts/` only from coverage because their separate Node regression tests do not emit Jest LCOV.
-The scanner job should fail if the expected report is missing. Verify coverage import using the
-reported files and coverage values.
+Run `npm run test:ci` to produce `coverage/lcov.info`. Coverage excludes only `scripts/`
+because their Node regression suite emits no Jest LCOV. Verify that the scanner imports
+the reported application paths. Do not exclude application code to improve new-code metrics.
 
-## Gate and rollout evidence
+## Quality gate and evidence
 
-1. Confirm the selected gate evaluates new-code reliability, security and maintainability and
-   requires security hotspots on new code to be reviewed. Require zero outstanding blocking
-   security findings. Record the actual gate conditions and who can review hotspots.
-2. Configure or verify a maximum of 3% duplication and a minimum of 80% coverage on new code.
-   Check any small-change suppression and document its impact before requiring the gate. If
-   available free gate settings cannot enforce the approved conditions, return the gap for a
-   fallback decision.
-3. Run an owner-approved passing sample against the analyzed `main` baseline. Use a PR with a
-   small covered source change and confirm both the analysis and the gate report success for the
-   submitted head.
-4. Run an owner-approved failing duplication sample by adding two separate copies of a sizable
-   non-sensitive TypeScript function on a disposable draft branch. Confirm the scanner’s
-   minimum block size and use matching blocks above that size and the gate’s change-size floor. Verify that duplication
-   exceeds 3%, the duplication condition fails and the overall gate reports failure for that
-   head. Also verify that a scanner failure or missing report cannot pass the hosted check.
-5. Record head SHAs, analysis and Actions links, new-code metrics, any limitations and the plan
-   cost. Keep required-check configuration and merges in the established owner approval workflow.
+Confirm the selected quality gate enforces applicable new-code reliability, security and
+maintainability conditions and review of all new security hotspots. Record the actual gate,
+hotspot review permission, plan limits and any condition the OSS plan cannot enforce.
+Use a maximum of 3% new-code duplication. Coordinate the minimum 80% new-code coverage
+condition and samples with #17.
+
+1. Confirm the current `main` baseline and record its SHA. Verify that PR analysis matches
+   the submitted head, that LCOV imported and that **Validation (Linux)** returned the gate.
+2. Use an isolated draft PR with at least 20 new lines and 20 new lines to cover. Run a
+   covered, nonduplicated sample. Record the actual per-condition metrics and gate output.
+   Confirm the coverage and duplication conditions were evaluated. Sonar can ignore either
+   condition below its respective small-change threshold.
+3. In a disposable negative sample, add two copies of a covered TypeScript block with at
+   least 10 consecutive duplicated statements and enough new lines to exercise the gate.
+   Confirm measured duplication exceeds 3%, the duplication condition fails, and the Linux
+   check fails on the same SHA. Keep the coverage sample independently testable under #17.
+4. Record analysis and Actions links, SHA, metrics, cost and limitations for both samples.
+   Keep fixture commits out of the implementation PR. Check the main CI baseline after
+   merge and verify required check protection separately.
+
+The owner's initial automatic baseline reported seven security and two reliability findings.
+Inspect each issue's rule, location, impact and disposition against the baseline SHA. Review
+hotspots in SonarQube Cloud with the appropriate project permission. Leave outstanding findings
+open and document remediation ownership. The issue count alone does not establish their cause
+or severity.
