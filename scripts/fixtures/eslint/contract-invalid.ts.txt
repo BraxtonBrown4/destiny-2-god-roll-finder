@@ -1,0 +1,8 @@
+export interface RowKey {
+  id: string;
+}
+
+export const getKey = (key: RowKey): string => key.id;
+
+/** @deprecated */
+export type PreviousKey = RowKey;
