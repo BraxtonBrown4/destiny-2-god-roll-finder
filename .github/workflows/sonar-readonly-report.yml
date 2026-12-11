@@ -58,3 +58,12 @@ jobs:
             ]}')
           printf 'Sonar main quality gate: %s\n' "$gate"
           notice "Sonar main quality gate: $gate"
+          for pr in 100 114 115; do
+            gate=$(request qualitygates/project_status --data-urlencode "projectKey=$PROJECT" \
+              --data-urlencode "pullRequest=$pr" |
+              jq -ce '.projectStatus | {status, ignoredConditions, conditions: [
+                .conditions[]? | {metricKey, comparator, errorThreshold, actualValue, status}
+              ]}')
+            printf 'Sonar PR %s quality gate: %s\n' "$pr" "$gate"
+            notice "Sonar PR $pr quality gate: $gate"
+          done
