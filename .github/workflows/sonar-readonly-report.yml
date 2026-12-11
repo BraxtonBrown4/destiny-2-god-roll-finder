@@ -44,7 +44,6 @@ jobs:
             if [[ -n "$rows" ]]; then
               while IFS= read -r row; do
                 printf 'Sonar finding: %s\n' "$row"
-                notice "Sonar finding: $row"
               done <<< "$rows"
             fi
             count=$(jq -er '.paging.total // .total' <<< "$findings")
