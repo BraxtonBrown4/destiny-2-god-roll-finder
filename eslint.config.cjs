@@ -2,6 +2,7 @@ const { defineConfig, globalIgnores } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
 const tseslint = require('typescript-eslint');
 const eslintComments = require('@eslint-community/eslint-plugin-eslint-comments');
+const jsdoc = require('eslint-plugin-jsdoc');
 
 const identifierNaming = [
   { selector: ['variable', 'parameter', 'classProperty', 'classMethod'], format: ['camelCase'] },
@@ -43,6 +44,43 @@ module.exports = defineConfig([
         ...identifierNaming,
         { selector: 'function', format: ['camelCase', 'PascalCase'] },
         { selector: 'variable', types: ['function'], format: ['camelCase', 'PascalCase'] },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/features/*/index.{ts,tsx}',
+      'src/{hooks,services,repositories,database,utils}/**/*.{ts,tsx}',
+    ],
+    ignores: ['**/*.test.{ts,tsx}', '**/*.d.ts'],
+    plugins: { jsdoc },
+    settings: { jsdoc: { mode: 'typescript' } },
+    rules: {
+      'jsdoc/require-jsdoc': [
+        'error',
+        {
+          contexts: ['TSInterfaceDeclaration', 'TSTypeAliasDeclaration'],
+          enableFixer: false,
+          publicOnly: { cjs: false },
+          require: {
+            FunctionDeclaration: true,
+            FunctionExpression: true,
+            ArrowFunctionExpression: true,
+          },
+        },
+      ],
+      'jsdoc/require-description': [
+        'error',
+        {
+          contexts: [
+            'TSInterfaceDeclaration',
+            'TSTypeAliasDeclaration',
+            'FunctionDeclaration',
+            'FunctionExpression',
+            'ArrowFunctionExpression',
+          ],
+          publicOnly: { cjs: false },
+        },
       ],
     },
   },

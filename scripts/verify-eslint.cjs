@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { join } = require('node:path');
 const { ESLint } = require('eslint');
+const tseslint = require('typescript-eslint');
 
 async function verifyEslint() {
   const eslint = new ESLint({ cwd: join(__dirname, '..') });
@@ -53,9 +54,39 @@ async function verifyEslint() {
     const config = await eslint.calculateConfigForFile(filePath);
     assert.equal(config.rules['no-console'][0], 2, filePath);
   }
+  // Virtual fixtures exercise the real file globs with type-aware checks disabled because the
+  // files do not belong to the application TypeScript project.
+  const docsEslint = new ESLint({
+    cwd: join(__dirname, '..'),
+    overrideConfig: tseslint.configs.disableTypeChecked,
+  });
+  const validContract = await readFile(join(fixtureDirectory, 'contract-valid.ts.txt'), 'utf8');
+  const invalidContract = await readFile(join(fixtureDirectory, 'contract-invalid.ts.txt'), 'utf8');
+  for (const filePath of [
+    'src/services/sampleContract.ts',
+    'src/features/sample-feature/index.ts',
+  ]) {
+    const [validContractResult] = await docsEslint.lintText(validContract, { filePath });
+    assert.deepEqual(validContractResult.messages, [], filePath);
+    const [invalidContractResult] = await docsEslint.lintText(invalidContract, { filePath });
+    assert.deepEqual(
+      invalidContractResult.messages.map(({ ruleId }) => ruleId),
+      ['jsdoc/require-jsdoc', 'jsdoc/require-jsdoc', 'jsdoc/require-description'],
+      filePath,
+    );
+  }
+  for (const filePath of [
+    'src/app/sample.ts',
+    'src/services/sample.test.ts',
+    'src/features/sample-feature/internal.ts',
+  ]) {
+    const [result] = await docsEslint.lintText(invalidContract, { filePath });
+    assert.deepEqual(result.messages, [], filePath);
+  }
+
   console.log(
     `ESLint fixtures passed. Valid fixture clean, ${invalidResult.errorCount} expected errors, ` +
-      'and both console exceptions scoped to their exact paths.',
+      'both console exceptions scoped to their exact paths, and public contract JSDoc verified.',
   );
 }
 
