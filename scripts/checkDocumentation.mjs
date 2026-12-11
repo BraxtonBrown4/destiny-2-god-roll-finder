@@ -16,7 +16,9 @@ const requiredDocuments = [
 const markdown = new MarkdownIt({ html: true });
 const externalLink = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 const trackedFiles = new Set(
-  execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean),
+  execFileSync('/usr/bin/git', ['ls-files', '-z'], { encoding: 'utf8' })
+    .split('\0')
+    .filter(Boolean),
 );
 const trackedDirectories = new Set(['.']);
 for (const file of trackedFiles) {
