@@ -27,42 +27,32 @@ jobs:
             message="${message//$'\n'/%0A}"
             printf '::notice::%s\n' "$message"
           }
-          page=1
-          while :; do
-            findings=$(request issues/search --data-urlencode "componentKeys=$PROJECT" \
-              --data-urlencode 'branch=main' --data-urlencode "p=$page" --data-urlencode 'ps=100')
-            jq -e '.issues | type == "array"' <<< "$findings" > /dev/null
-            rows=$(jq -c --arg prefix "$PROJECT:" '.issues[] | {
-              ruleId: .rule,
-              severity: .severity,
-              impacts: (.impacts // [] | map({softwareQuality, severity})),
-              type: .type,
-              file: (.component | ltrimstr($prefix)),
-              line: (.line // .textRange.startLine // null),
-              description: .message
-            }' <<< "$findings")
-            if [[ -n "$rows" ]]; then
-              while IFS= read -r row; do
-                printf 'Sonar finding: %s\n' "$row"
-              done <<< "$rows"
-            fi
-            count=$(jq -er '.paging.total // .total' <<< "$findings")
-            (( page * 100 >= count )) && break
-            (( page += 1 ))
-          done
+          recent=$(request project_analyses/search --data-urlencode "project=$PROJECT" \
+            --data-urlencode 'branch=main' --data-urlencode 'ps=1' |
+            jq -ce '.analyses[0] | {date,revision}')
+          notice "Sonar main latest analysis: $recent"
+          issues=$(request issues/search --data-urlencode "componentKeys=$PROJECT" \
+            --data-urlencode 'branch=main' --data-urlencode 'inNewCodePeriod=true' \
+            --data-urlencode 'ps=100')
+          jq -e '.issues | type == "array"' <<< "$issues" > /dev/null
+          total=$(jq -er '.paging.total // .total' <<< "$issues")
+          (( total <= 100 ))
+          notice "Sonar main New Code issue count: $total"
+          while IFS= read -r row; do
+            notice "Sonar main New Code issue: $row"
+          done < <(jq -c --arg prefix "$PROJECT:" '.issues[] | {
+            ruleId: .rule,
+            severity: .severity,
+            status: .status,
+            impacts: (.impacts // [] | map({softwareQuality, severity})),
+            type: .type,
+            file: (.component | ltrimstr($prefix)),
+            line: (.line // .textRange.startLine // null),
+            description: .message
+          }' <<< "$issues")
           gate=$(request qualitygates/project_status --data-urlencode "projectKey=$PROJECT" \
             --data-urlencode 'branch=main' |
-            jq -ce '.projectStatus | {status, ignoredConditions, conditions: [
+            jq -ce '.projectStatus | {status, ignoredConditions, period, conditions: [
               .conditions[]? | {metricKey, comparator, errorThreshold, actualValue, status}
             ]}')
-          printf 'Sonar main quality gate: %s\n' "$gate"
           notice "Sonar main quality gate: $gate"
-          for pr in 100 114 115; do
-            gate=$(request qualitygates/project_status --data-urlencode "projectKey=$PROJECT" \
-              --data-urlencode "pullRequest=$pr" |
-              jq -ce '.projectStatus | {status, ignoredConditions, conditions: [
-                .conditions[]? | {metricKey, comparator, errorThreshold, actualValue, status}
-              ]}')
-            printf 'Sonar PR %s quality gate: %s\n' "$pr" "$gate"
-            notice "Sonar PR $pr quality gate: $gate"
-          done
