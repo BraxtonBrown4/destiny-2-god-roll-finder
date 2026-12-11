@@ -65,6 +65,18 @@ After merge, verify the first CI analysis on `main` against the merged SHA. Reco
 import and gate result to establish the target baseline. The earlier automatic main analysis
 reported gate status `NONE`. Required-check protection verification remains under #23.
 
+## First CI-based main analysis
+
+The [first main CI scan](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/48889789564)
+imported LCOV at `d3904de8c908358a90218da75d6e2d2938ee6371`. The sole failed gate
+condition was New Code Security Rating B against the required A. The [public API report](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/48898660856)
+returned one open New Code finding, `javascript:S4036` at [the documentation checker's Git lookup](../scripts/checkDocumentation.mjs#L19).
+Reliability, maintainability, duplication and hotspot review passed. The main gate response did
+not include a coverage condition.
+The checker now calls system Git at `/usr/bin/git` on Linux and macOS and continues to read staged
+paths. Its regression fixtures run with an empty `PATH`. #16 remains open until a later main scan
+passes the gate at the remediated revision.
+
 ## Initial finding review
 
 The owner recorded seven security and two reliability findings from automatic analysis of
