@@ -31,6 +31,8 @@ variables. See [Architecture](ARCHITECTURE.md#planned-data-flow) for planned Bun
 
 ## Ticket worktree workflow
 
+See the [project board guide](./docs/PROJECT_BOARD.md) for status definitions, planning fields, and owner verification.
+
 Use Git, the pinned Node.js version, and GitHub CLI signed in to `github.com` with write access to [Project 9](https://github.com/users/BraxtonBrown4/projects/9). Run start and finish from the clean checkout on `main`. Run status from any checkout of this repository. The commands use GitHub CLI authentication and run locally at no additional cost.
 
 For an open issue assigned to your GitHub account and marked **Ready**, run the start command with its issue number, ticket branch and a new worktree path. The parent directory must exist. For example:

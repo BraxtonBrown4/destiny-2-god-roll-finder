@@ -1,0 +1,9 @@
+interface InternalOptions {
+  id: string;
+}
+
+/** Identifies a row using the canonical form supplied by the Manifest. */
+export type RowKey = InternalOptions;
+
+/** Returns the identity used for display-level deduplication. */
+export const getKey = (key: RowKey): string => key.id;

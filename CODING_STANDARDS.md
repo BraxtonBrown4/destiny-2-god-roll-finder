@@ -270,8 +270,20 @@ Maintain documentation in Git alongside the implementation; update it in the sam
 - Use JSDoc for public/shared interfaces and non-obvious data contracts, parameters, return values and errors; avoid repeating information already expressed by TypeScript types; avoid redundant comments and mandatory comments on trivial code. Explain why complex logic exists, particularly Manifest extraction, perk matching and schema migrations.
 - Issue acceptance criteria must be testable; PRs link the issue and map each AC to test or manual evidence. Record any required documentation updates or explain why none are necessary. Change approved MVP scope only with explicit approval.
 - Separate Architecture Decision Records (ADRs) are not required. Keep the architecture overview current in `ARCHITECTURE.md`. Record compatibility, free-tier limitations and costs for capabilities without free alternatives; document licensing and attribution obligations before public release.
-- Approved free enforcement approach (exact configuration pending): markdownlint-cli2 for Markdown style, a local link checker or Node script for relative links and required documents, ESLint/JSDoc checks for selected public interfaces, and PR validation for required documentation/AC evidence fields. Run applicable checks in CI and block merges on objective violations. External link checks should not create flaky merge blockers; review accuracy, relevance and completeness manually. Validate exact rules and passing/failing examples during bootstrap.
+- Stage new files and run `npm run check:docs` for Markdown style, required files and local Markdown links and images. The checker resolves tracked paths and GitHub-style Markdown heading fragments. Review links inside raw HTML, anchors in non-Markdown targets and the accuracy of external links manually. The check makes no external link requests.
+- Run `npm run lint` for JSDoc on exported functions, interfaces and type aliases in feature entry points and shared hook, service, repository, database and utility modules. Document the contract's behavior without restating TypeScript types. These rules exclude route and UI components, tests and declaration files.
+- Linux PR validation runs the documentation and lint commands. PR issue evidence validation checks acceptance-criteria evidence fields. Review documentation accuracy, relevance and completeness manually.
 - No separate paid documentation platform required; keep Git as the source of truth and link optional design references rather than duplicating them in a separate design document.
+
+### Markdown tooling security
+
+The owner-approved npm override pins KaTeX 0.19.1 only under `markdownlint@0.42.2` and
+`micromark-extension-math@3.1.0`. The math extension declares KaTeX `^0.16.0`, which excludes
+the patched version for [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7).
+Reassess the override when upgrading markdownlint-cli2, markdownlint or the math extension. Remove
+it once the upstream toolchain resolves an unaffected KaTeX release without the override. Verify
+a strict lockfile install, Markdown lint and math rendering, documentation regressions, and zero
+vulnerabilities in both full and production npm audits before removing it.
 
 ## 11. Automated enforcement and quality gates (Standard #8 approved; implementation pending)
 
