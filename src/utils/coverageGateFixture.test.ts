@@ -1,12 +1,12 @@
 import { expect, it } from '@jest/globals';
-import { coverageGateFixture } from '../../src/lib/coverageGateFixture';
+import { coverageGateFixture } from './coverageGateFixture';
 
 it('uses a fallback label for unknown input', () => {
   expect(coverageGateFixture(-1)).toBe('unknown');
 });
 
 it('returns the corresponding label for each known input', () => {
-  expect(Array.from({ length: 24 }, (_, input) => coverageGateFixture(input))).toEqual([
+  const labels = [
     'acorn',
     'birch',
     'cedar',
@@ -31,5 +31,8 @@ it('returns the corresponding label for each known input', () => {
     'viburnum',
     'walnut',
     'yew',
-  ]);
+  ];
+  for (const [input, label] of labels.entries()) {
+    expect(coverageGateFixture(input)).toBe(label);
+  }
 });
