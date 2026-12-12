@@ -17,6 +17,8 @@ connections and migrations. Keep SQL and network calls out of rendering componen
 source paths before running `npm run check:architecture`. The allowed imports and review
 requirements live in the [coding standards](CODING_STANDARDS.md#required-architecture-enforcement-approved).
 
+Application behavior follows the [object-oriented design standard](CODING_STANDARDS.md#object-oriented-application-design-approved): class-based services and repositories with encapsulated behavior, explicit contracts, and injected collaborators where appropriate. Prefer composition. React screens and hooks remain functional, and simple pure transformations need not become classes. Retain the existing dependency direction and test boundaries.
+
 ## Planned data flow
 
 - Check the Bungie Manifest version at startup. Stage and validate a replacement before activating
