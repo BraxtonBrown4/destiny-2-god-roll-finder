@@ -124,6 +124,13 @@ scripts/                       # CI validators and developer scripts
 
 Feature-specific components/hooks/tests remain within their feature; promote genuinely shared code only when useful. Colocate unit/component tests with their modules; place cross-feature and database integration suites in `tests/integration/` and Maestro flows in `tests/e2e/`. Routes are thin entry points; use one shared Weapon Details feature. Dependency direction: route/UI -> hooks or application logic -> services/repositories -> database/API/filesystem. Keep SQL and network operations out of rendering components; avoid circular imports and inappropriate cross-feature internals. Validate final layout against the Expo version during bootstrap. No dedicated backend or unnecessary architecture layers.
 
+### Object-oriented application design (approved)
+
+- Use object-oriented design for domain and application behavior, stateful services and repositories. Model coherent responsibilities with TypeScript classes and explicit public contracts; encapsulate internal state and invariants. Use class methods for behavior belonging to an object instead of scattering that behavior across unrelated modules.
+- Prefer composition over inheritance; use interfaces and constructor dependency injection for collaborators where appropriate. Keep responsibilities focused, depend on abstractions at useful boundaries, and make services and repositories independently testable with substitutes. Avoid global mutable singletons, needless inheritance, and classes that merely wrap a pure function.
+- Keep React UI as function components and hooks. Pure transformations, validators, constants, data-transfer types and framework adapters may remain functions or plain typed data when clearer. Do not force class-based React components or introduce new layers that violate the approved import boundaries.
+- Review OOP design in applicable implementation PRs: explain meaningful exceptions, verify encapsulation and dependency direction, and test object behavior and failure cases. Retain existing TypeScript, naming, architecture and quality checks; enforce objectively detectable rules with existing tooling where practical. Do not impose arbitrary class-count rules or add speculative infrastructure.
+
 ### Required architecture enforcement (approved)
 
 Run `npm run check:architecture` after staging new paths. The validator reads tracked source and the project TypeScript resolution settings. Same-layer imports are allowed except between route entry points. The table shows allowed imports into other local layers.
