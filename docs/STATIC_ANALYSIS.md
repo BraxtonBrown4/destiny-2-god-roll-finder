@@ -106,8 +106,8 @@ measured 100% New Code coverage at `0bbf02c4bf538bb1b6ce677553b60e3a64f2a9f9` ag
 at `3629db0fd01f7b8de0c613faacb1888d2763227f` passed Jest locally and hit two of 26
 lines and one of 25 branches in the fixture's LCOV record. Sonar measured 5.9% New Code
 coverage against the required 80%. Coverage was the only failed condition, so the scanner
-step failed Linux validation while macOS passed. Keep the disposable fixture out of the
-implementation branch. [Exact-head Sonar check](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/runs/150391852363) · [Sample validation](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/48900813132)
+step failed Linux validation while macOS passed. The sample PRs are closed, and their
+linked revisions and check results preserve the evidence. [Exact-head Sonar check](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/runs/150391852363) · [Sample validation](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/48900813132)
 
 ## Critical behavior test mapping
 
