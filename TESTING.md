@@ -43,8 +43,9 @@ evidence, see the [README](README.md#git-conventions) and the
 
 Use deterministic fixtures in required CI. For device and simulator evidence, record the app build,
 OS version, device or simulator model, toolchain and observed behavior. The initial iPhone Expo Go
-smoke launch is recorded in the MVP. Android feasibility is tracked separately in
-[#20](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/20).
+smoke launch is recorded in the MVP. Android phone and tablet support is a stretch goal tracked in
+[#20](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/20), outside the MVP test matrix.
+The Linux and macOS hosted validation jobs remain required by the MVP testing policy.
 
 `npm run test:ci` runs Jest noninteractively and measures application source under `src/`. It prints
 coverage and writes `coverage/coverage-summary.json` and `coverage/lcov.info`. The approved 80%
