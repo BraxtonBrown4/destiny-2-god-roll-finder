@@ -13,7 +13,7 @@ const documentation = new Set([
 // Use both sides of renames and include deletions. A failed diff must stop the job.
 const [base, head] = process.argv.slice(2);
 const files = execFileSync(
-  'git',
+  '/usr/bin/git',
   ['diff', '--no-renames', '--name-only', '-z', '--end-of-options', `${base}...${head}`, '--'],
   { encoding: 'utf8' },
 )

@@ -13,7 +13,7 @@ test('native selection handles docs, mixed changes, renames and unknown revision
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) =>
     execFileSync(
-      'git',
+      '/usr/bin/git',
       ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args],
       { cwd },
     );
@@ -22,7 +22,11 @@ test('native selection handles docs, mixed changes, renames and unknown revision
     git('commit', '-qm', 'test: select native checks');
   };
   const select = (base) =>
-    spawnSync(process.execPath, [selector, base, 'HEAD'], { cwd, encoding: 'utf8' });
+    spawnSync(process.execPath, [selector, base, 'HEAD'], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: '/nonexistent' },
+    });
   git('init', '-q');
   writeFileSync(join(cwd, 'app.ts'), 'initial');
   commit();

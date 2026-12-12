@@ -60,3 +60,20 @@ accepts successful selection plus either successful build and matrix or document
 selection with both jobs skipped. On a disposable PR, change the title assertion to an
 impossible value, verify assertion failure and blocked merge, then restore it and verify
 fresh success. Local execution cannot override a failed hosted check.
+
+## Hosted baseline on December 12, 2026
+
+Both attempts at head `57cdfb7` tested merge revision `a47e7de` on standard macOS 26.
+Both Home and persistence passed on all three devices. Times below use Actions job
+timestamps. The total spans the first job start to the aggregate finish, including
+transitions. Device jobs overlap, so their durations do not add up to the total.
+
+| Attempt                                                                                                  | Build   | iPhone 17e | iPhone 17 Pro Max | iPad Pro 13-inch (M5) | Total   |
+| -------------------------------------------------------------------------------------------------------- | ------- | ---------- | ----------------- | --------------------- | ------- |
+| [Cold](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/49028865725/attempts/1)   | 31m 14s | 14m 08s    | 7m 10s            | 12m 22s               | 45m 43s |
+| [Cached](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/49028865725/attempts/2) | 1m 40s  | 8m 34s     | 12m 03s           | 14m 30s               | 16m 37s |
+
+The cached attempt saved 29m 06s overall. The cold build exceeded 30 minutes by 1m 14s.
+The cached workflow exceeded the routine 10-minute target by 6m 37s. The slowest
+simulator determined most of the cached duration. These are two observations on the
+same revision, not evidence of typical timing across PRs.
