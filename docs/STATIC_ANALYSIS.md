@@ -19,7 +19,7 @@ to analysis and rotate it through GitHub Actions if needed.
 runners and a read-only GitHub workflow token. Linux checks out the PR head with full Git
 history and credential persistence disabled. It runs Jest once and publishes LCOV for this run.
 The separate **SonarQube quality gate** job checks out the same revision, requires a
-nonempty report and submits analysis with the pinned scanner and signature verification enabled.
+nonempty report, checks its Git revision and SHA-256 digest, and submits analysis with the pinned scanner and signature verification enabled.
 Only the scan step receives `SONAR_TOKEN`. Pushes to `main` run the same analysis
 to refresh the target baseline. The macOS job continues to validate the PR merge ref.
 
