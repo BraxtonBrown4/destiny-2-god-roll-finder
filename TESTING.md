@@ -7,7 +7,10 @@ Testing Library 14.1.1.
 ## Local checks
 
 Run these commands from the repository root after staging new files so the tracked-path checks
-include them.
+include them. After the strict install, run `npm run validate` on Linux or macOS to execute
+the remaining commands in order, stopping on the first failure. Expo and npm audits can
+require network access. Git metadata, Gitleaks, hosted Sonar analysis and simulator or device
+checks remain separate.
 
 ```bash
 nvm use
@@ -22,14 +25,15 @@ npm run check:docs
 node --test scripts/*.test.mjs
 node scripts/checkNativeDependencies.mjs
 npm run test:ci
+npm run check:expo
+npm run check:doctor
 npm audit
 npm audit --omit=dev
 ```
 
 Use `npm test` for the Jest suite and `npm test -- --watch` during development. Use
 `npx expo install --check` to check package compatibility. For Git metadata checks and PR
-evidence, see the [README](README.md#git-conventions) and the
-[issue evidence workflow](docs/ISSUE_EVIDENCE_REVALIDATION.md).
+evidence, see the [README](README.md#issue-linkage-and-evidence).
 
 ## Tests and evidence
 
@@ -131,13 +135,36 @@ signing is subject to Apple's device and provisioning limits.
 The [PR validation workflow](.github/workflows/pr-validation.yml) runs on free standard Linux and
 macOS runners for the public repository. The macOS job runs the native dependency probe, Jest and
 Node regressions. Linux also runs type checking, lint and its fixtures, formatting, naming,
-architecture, documentation validation and both npm audits. The simulator and device checks use local tooling first. Expo Go
+architecture, documentation validation, Expo compatibility and both npm audits.
+The simulator and device checks use local tooling first. Expo Go
 only supports its bundled native modules, and local iOS signing has free-account limitations.
 Paid device farms and cloud builds require explicit approval.
 
-The aggregate `npm run validate` command and complete CI wiring are pending
+Expo Doctor and branch and commit checks run in Linux validation under
 [#22](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/22). Required status checks
 and their live merge-gate proof are pending
 [#23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23). During bootstrap, run
 applicable established checks and report actual results in the PR, including any host or device
 limitations. Follow the active [repository protections](CODING_STANDARDS.md#61-active-repository-protections).
+
+## Merge checks
+
+After the workflows are on main, verify the source and exact name of each GitHub Actions
+check on a current PR. Require `Validation (Linux)`, `Validation (macOS)`, `Gitleaks`,
+`SonarQube quality gate` and `Native smoke (iOS and iPadOS)` in the existing Protect main
+ruleset. Require a current base. Retain PR-only squash, resolved conversations, linear
+history, no bypass, no deletion and no force pushes. The owner approves each merge.
+Review workflow changes for reduced scope, unsafe permissions and silent skips.
+
+The Maestro aggregate covers Home and native persistence on iPhone 17e, iPhone 17 Pro Max
+and iPad Pro 13-inch (M5). Only an explicitly recognized docs-only diff may skip the
+build and matrix. The aggregate itself must succeed. Before rollout, record which
+checks are live. Missing checks cannot count as passing.
+
+For #23, record the base and head SHAs, run links and merge eligibility on a valid PR,
+then demonstrate failures for naming, types, tests, security and quality. Verify that
+advancing main blocks a green PR until synchronization, fresh checks and review.
+Use a conventional synchronization subject. Check the generated subject before
+relying on GitHub's Update branch suggestion. Resolve conflicts explicitly.
+Inspect issue linkage, criteria, title and evidence during review. Recheck before
+owner approval and record the final bootstrap decision before feature work.
