@@ -1,0 +1,18 @@
+appId: dev.godrollfinder.persistencesmoke
+---
+- launchApp:
+    clearState: true
+- assertVisible: '^Native persistence smoke$'
+- tapOn: '^2[.] Verify after relaunch$'
+- assertVisible: '(?s)^FAIL: .*no such table: smoke_entries.*'
+- takeScreenshot: empty
+- tapOn: '^1[.] Seed fixture$'
+- assertVisible: '^PASS: row committed, rollback verified, file written[.]$'
+- takeScreenshot: seeded
+- stopApp
+- launchApp:
+    clearState: false
+- assertVisible: '^Choose a smoke step[.]$'
+- tapOn: '^2[.] Verify after relaunch$'
+- assertVisible: '^PASS: committed row and file bytes persisted; rollback stayed absent[.]$'
+- takeScreenshot: persisted
