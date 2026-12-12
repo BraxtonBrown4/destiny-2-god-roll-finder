@@ -33,13 +33,13 @@ evidence, see the [README](README.md#git-conventions) and the
 
 ## Tests and evidence
 
-| Layer                                | Current checks or planned use                                                                                                                                                                                           |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Jest unit                            | Deterministic search-query fixture. Colocate feature unit tests with their source.                                                                                                                                      |
-| Router and component                 | The Home smoke test in `tests/integration/` renders the Home route and layout and checks the visible title. Jest runs in Node with native mocks.                                                                        |
-| Node tooling                         | `scripts/*.test.mjs` exercises validators and developer tooling with passing and failing fixtures.                                                                                                                      |
-| Native dependency probe              | Checks a file creation event through the prebuilt `@parcel/watcher` binding and loads the prebuilt `fsevents` binding on macOS.                                                                                         |
-| Native integration and built-app E2E | SQLite and persistent file tests are tracked in [#19](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/19) and Maestro in [#21](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/21). |
+| Layer                                | Current checks or planned use                                                                                                                                                                                |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Jest unit                            | Deterministic search-query fixture. Colocate feature unit tests with their source.                                                                                                                           |
+| Router and component                 | The Home smoke test in `tests/integration/` renders the Home route and layout and checks the visible title. Jest runs in Node with native mocks.                                                             |
+| Node tooling                         | `scripts/*.test.mjs` exercises validators and developer tooling with passing and failing fixtures.                                                                                                           |
+| Native dependency probe              | Checks a file creation event through the prebuilt `@parcel/watcher` binding and loads the prebuilt `fsevents` binding on macOS.                                                                              |
+| Native integration and built-app E2E | The [native persistence smoke](#native-sqlite-and-file-persistence) checks Expo SQLite and app documents. Maestro is tracked in [#21](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/21). |
 
 Use deterministic fixtures in required CI. For device and simulator evidence, record the app build,
 OS version, device or simulator model, toolchain and observed behavior. The initial iPhone Expo Go
@@ -124,6 +124,55 @@ full minimum/current matrix before release, using a compatible Xcode runtime or 
 15-minute timeout. Its [published runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md)
 does not list 16.4 or 27.2 runtimes. Use local Xcode for native checks. Free Personal Team
 signing is subject to Apple's device and provisioning limits.
+
+## Native SQLite and file persistence
+
+Run the [#19](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/19)
+[smoke fixture](tests/native/NativePersistenceSmoke.tsx) on a local Mac with a supported Xcode
+simulator from the compatibility matrix above. It uses the pinned Expo SQLite and FileSystem
+modules in a native build. It uses synthetic data and needs no Bungie API key, signing team,
+or paid service. It runs separately from Jest and the hosted Node-level checks.
+
+From a checkout of the commit to test, create a disposable worktree and use the fixture as its
+Home screen. Give the simulator build a separate bundle identifier so it has its own app data.
+
+```bash
+git worktree add --detach ../god-roll-native-smoke HEAD
+cd ../god-roll-native-smoke
+nvm use
+npm ci --strict-peer-deps --strict-allow-scripts
+cp tests/native/NativePersistenceSmoke.tsx src/app/index.tsx
+node <<'NODE'
+const fs = require('node:fs');
+const app = require('./app.json');
+app.expo.ios.bundleIdentifier = 'dev.godrollfinder.persistencesmoke';
+fs.writeFileSync('app.json', JSON.stringify(app, null, 2) + '\n');
+NODE
+npx expo run:ios --configuration Release --no-bundler --device
+```
+
+1. Select a simulator, then wait for **Native persistence smoke**. On a fresh install, tap
+   **2. Verify after relaunch** first to confirm it fails without the seed data.
+2. Tap **1. Seed fixture**. Expect `PASS: row committed, rollback verified, file written.` This
+   step queries a bound value containing an apostrophe, commits the fixture row, rejects a second
+   transaction and confirms its row is absent. It also writes five known bytes under the app's
+   documents directory.
+3. Terminate and launch the same installed app from the terminal. The Release build includes the
+   JavaScript bundle for relaunch without Metro. Use the simulator UDID from `xcrun simctl list devices booted` if more than one simulator is running.
+   Preserve the app data between launches.
+
+   ```bash
+   xcrun simctl terminate booted dev.godrollfinder.persistencesmoke
+   xcrun simctl launch booted dev.godrollfinder.persistencesmoke
+   ```
+
+4. Once the smoke screen reopens, tap **2. Verify after relaunch** before seeding again. Expect
+   `PASS: committed row and file bytes persisted; rollback stayed absent.` The verification reads
+   both rows and compares the persisted file byte for byte.
+
+Record the tested commit, Xcode version, simulator model and OS, termination and launch output,
+and screenshots or the exact messages from all three checks. Native execution evidence is
+pending. Keep the temporary Home route and native project changes in the disposable worktree.
 
 ## Bootstrap limits and cost
 
