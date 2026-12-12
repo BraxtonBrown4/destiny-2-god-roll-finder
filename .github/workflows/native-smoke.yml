@@ -8,11 +8,91 @@ permissions:
 concurrency:
   group: native-smoke-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+
 jobs:
-  native:
-    name: Native smoke (iOS and iPadOS)
+  select:
+    runs-on: ubuntu-24.04
+    outputs:
+      native: ${{ steps.scope.outputs.native }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/selectNative.mjs "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: select
+    if: needs.select.outputs.native == 'true'
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - id: inputs
+        name: Fingerprint native inputs and toolchain
+        shell: bash
+        run: |
+          {
+            uname -sm
+            sw_vers
+            xcodebuild -version
+            pod --version
+            node -v
+            npm -v
+            git ls-files --stage -- . ':!src/**/*.tsx' ':!src/**/*.ts' ':!docs/*.md' ':!tests/e2e/*.yaml'
+          } > "$RUNNER_TEMP/native-inputs"
+          echo "key=$(shasum -a 256 "$RUNNER_TEMP/native-inputs" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - id: shell
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: ${{ runner.temp }}/native-shell.tar.gz
+          key: ios-release-v1-${{ steps.inputs.outputs.key }}
+      - name: Compile once and embed current bundles
+        id: smoke
+        env:
+          CACHE_HIT: ${{ steps.shell.outputs.cache-hit }}
+        run: |
+          echo "Native shell cache hit = ${CACHE_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/nativeSmoke.sh build
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: apps-${{ github.run_id }}-${{ github.sha }}
+          path: ${{ runner.temp }}/native.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+      - name: Save build evidence
+        if: always() && steps.smoke.outputs.evidence != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: build-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ steps.smoke.outputs.evidence }}
+          if-no-files-found: error
+          retention-days: 7
+
+  simulator:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ['iPhone 17e', 'iPhone 17 Pro Max', 'iPad Pro 13-inch (M5)']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -21,14 +101,39 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - name: Build and test Release simulator apps
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: apps-${{ github.run_id }}-${{ github.sha }}
+          path: ${{ runner.temp }}
+      - name: Run both suites
         id: smoke
-        run: bash scripts/nativeSmoke.sh
+        env:
+          MODEL: ${{ matrix.model }}
+        run: bash scripts/nativeSmoke.sh test "$MODEL"
       - name: Save native evidence
         if: always() && steps.smoke.outputs.evidence != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: native-${{ github.sha }}
+          name: native-${{ matrix.model }}-${{ github.run_attempt }}-${{ github.sha }}
           path: ${{ steps.smoke.outputs.evidence }}
           if-no-files-found: error
           retention-days: 7
+
+  gate:
+    name: Native smoke (iOS and iPadOS)
+    needs: [select, build, simulator]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every selected job
+        env:
+          SELECT: ${{ needs.select.result }}
+          NATIVE: ${{ needs.select.outputs.native }}
+          BUILD: ${{ needs.build.result }}
+          SIMULATOR: ${{ needs.simulator.result }}
+        run: |
+          case "$SELECT:$NATIVE:$BUILD:$SIMULATOR" in
+            success:true:success:success) echo "All simulator jobs passed" ;;
+            success:false:skipped:skipped) echo "Documentation only" ;;
+            *) echo "::error::Incomplete native validation"; exit 1 ;;
+          esac
