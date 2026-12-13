@@ -158,7 +158,7 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - Display local storage usage for the weapon database, downloaded artwork, and total game data.
 - Provide a Retry Missing Images action to download missing or failed artwork without replacing usable game data.
 - Provide a Repair Game Data action to re-download, process, and validate game data, requiring confirmation before proceeding. Preserve any existing usable database until a validated replacement is ready.
-- Display the application version, unofficial companion-app identification, and required legal attribution; verify exact attribution requirements before public release.
+- Display the application version, unofficial companion-app identification, and the exact Bungie copyright/trademark notice in section 6. Make attribution readily accessible in Settings / About / Legal; first-run display is also proposed pending confirmation of placement requirements.
 
 ### 2.8.1 Developer diagnostics
 
@@ -245,6 +245,8 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 
 - Develop an independent, unofficial app using Bungie's documented API and Manifest, with original code, UI, and branding. Do not copy light.gg's proprietary content, code, or branding.
 - Verify the current Bungie API terms, game-content usage rules, trademark requirements, attribution, and permission to store/display artwork before public release. Apple's review process may require documentation of third-party content rights.
+- Include the following exact notice from Bungie's Game Content Usage Rules in the MVP's visible in-app legal attribution and README, alongside a separate unofficial-app disclaimer: “© Bungie, Inc. All rights reserved. Destiny, the Destiny Logo, Bungie and the Bungie logo are among the trademarks of Bungie, Inc.”
+- Proposed placement is Settings / About / Legal, first-run setup and README. Confirm with Bungie whether these locations suffice and whether individual screens, images or third-party assets require additional notices. Attribution does not grant additional content-use rights; legal clearance remains a public-release gate.
 - Bungie's current IP guidance requires permission and a license for profiting from its assets. Historical API terms also identify advertising as commercial use. The current full API terms could not be retrieved during this review; exact permissions and obligations remain to be verified. Do not assume that another fan app's advertising grants permission for this app.
 - Resources: [Bungie IP guidelines](https://help.bungie.net/hc/en-us/articles/360049201911-Intellectual-Property-and-Trademarks), [Bungie Terms of Use](https://www.bungie.net/7/en/Legal/terms), [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
 
