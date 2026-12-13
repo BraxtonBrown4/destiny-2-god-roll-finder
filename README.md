@@ -63,6 +63,9 @@ Run the disposable Git and mocked GitHub integration tests with `node --test scr
 
 ## Local Validation
 
+After a strict lockfile install, run `npm run validate` on Linux or macOS for the
+[local checks](TESTING.md#local-checks). The command stops at the first failure.
+
 ```bash
 npm run format:check
 npm run typecheck
@@ -99,11 +102,9 @@ Use a checkout with full Git history. The commit check reports each invalid subj
 
 ### Issue linkage and evidence
 
-Use the PR template. In **Linked issue**, put one `Closes #N` or `Refs #N` per line. Each reference must point to an open issue in this repository. The issue's **Acceptance criteria** section must contain unique, numbered checklist items such as `- [ ] AC-1: Describe the observable outcome.`
+Link an open implementation issue. Use `Closes #N` when all criteria are met and `Refs #N` for partial work. Describe remaining scope and provide test results, logs or manual observations that support the criteria.
 
-In **Acceptance criteria evidence**, use the template table and report `Pass` or `Verified` alongside the actual test or manual evidence. A closing PR must cover every criterion. For each interim reference, verify at least one criterion and list the exact uncovered IDs in **Remaining acceptance criteria** using `- #N: AC-2, AC-3`. Use `- #N: none` when all are covered and the issue must stay open.
-
-Run the fixtures with `node --test scripts/validateIssueEvidence.test.mjs`. To validate actual PR metadata, run `node scripts/validateIssueEvidence.mjs [pull-request-event.json]` with `GITHUB_REPOSITORY` set to the base repository and `GITHUB_TOKEN` given Issues read access. In Actions the event path defaults to `GITHUB_EVENT_PATH`. Locally, use a JSON snapshot containing `pull_request.body` and `pull_request.base.repo.full_name`. The validator reads current issue data from GitHub. Reviewers verify the accuracy of test results and manual evidence. Event revalidation is tracked in #13. Manually linked closing issues in GitHub and closing references in commit or squash messages are outside the PR body check. The remaining merge-time controls are tracked in #22 and #23.
+During technical review, compare the latest issue, PR title, code and evidence. Resolve discrepancies before owner approval. The template is guidance and evidence may use any clear format.
 
 ## Testing
 
@@ -150,9 +151,11 @@ macOS. npm denies both packages’ install hooks. See the prior compatibility an
 in [PR #94](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/94).
 
 Linux also runs type checking, lint, ESLint fixture verification, formatting, naming, architecture,
-and both dependency audits. The Actions log shows the runner architecture and toolchain versions,
+documentation, Expo package compatibility, Expo Doctor and both dependency audits.
+The separate `SonarQube quality gate` job uses Linux Jest coverage and fails on missing results or a failed scan.
+The Actions log shows the runner architecture and toolchain versions,
 and each step reports its own diagnostics. Jest prints coverage in the job log. Simulator and
-device tests, Maestro, additional security checks, and branch protection are tracked separately.
+device tests are described in [Testing](TESTING.md). See [merge checks](TESTING.md#merge-checks) for required contexts.
 
 ## Documentation
 

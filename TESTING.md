@@ -1,13 +1,16 @@
 # Testing
 
 Use Node.js 24.23.0 from [.nvmrc](.nvmrc) and its bundled npm 11.21.3. The lockfile resolves Expo
-58.1.2, React Native 0.88.2, TypeScript 6.0.3, Jest 30.5.2, jest-expo 58.0.16 and React Native
+58.1.3, React Native 0.88.2, TypeScript 6.0.3, Jest 30.5.2, jest-expo 58.0.16 and React Native
 Testing Library 14.1.1.
 
 ## Local checks
 
 Run these commands from the repository root after staging new files so the tracked-path checks
-include them.
+include them. After the strict install, run `npm run validate` on Linux or macOS to execute
+the remaining commands in order, stopping on the first failure. Expo and npm audits can
+require network access. Git metadata, Gitleaks, hosted Sonar analysis and simulator or device
+checks remain separate.
 
 ```bash
 nvm use
@@ -22,14 +25,15 @@ npm run check:docs
 node --test scripts/*.test.mjs
 node scripts/checkNativeDependencies.mjs
 npm run test:ci
+npm run check:expo
+npm run check:doctor
 npm audit
 npm audit --omit=dev
 ```
 
 Use `npm test` for the Jest suite and `npm test -- --watch` during development. Use
 `npx expo install --check` to check package compatibility. For Git metadata checks and PR
-evidence, see the [README](README.md#git-conventions) and the
-[issue evidence workflow](docs/ISSUE_EVIDENCE_REVALIDATION.md).
+evidence, see the [README](README.md#issue-linkage-and-evidence).
 
 ## Tests and evidence
 
@@ -128,7 +132,7 @@ signing is subject to Apple's device and provisioning limits.
 
 ## Native SQLite and file persistence
 
-Run the [#19](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/19)
+For optional local diagnosis, run the [#19](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/19)
 [smoke fixture](tests/native/NativePersistenceSmoke.tsx) on a local Mac with a supported Xcode
 simulator from the compatibility matrix above. It uses the pinned Expo SQLite and FileSystem
 modules in a native build. It uses synthetic data and needs no Bungie API key, signing team,
@@ -183,13 +187,41 @@ disposable worktree.
 The [PR validation workflow](.github/workflows/pr-validation.yml) runs on free standard Linux and
 macOS runners for the public repository. The macOS job runs the native dependency probe, Jest and
 Node regressions. Linux also runs type checking, lint and its fixtures, formatting, naming,
-architecture, documentation validation and both npm audits. The simulator and device checks use local tooling first. Expo Go
+architecture, documentation validation, Expo compatibility and both npm audits.
+The separate Maestro workflow in #128 runs applicable simulator checks on standard
+macOS 26 runners. Use local devices for additional compatibility evidence. Expo Go
 only supports its bundled native modules, and local iOS signing has free-account limitations.
 Paid device farms and cloud builds require explicit approval.
 
-The aggregate `npm run validate` command and complete CI wiring are pending
+Expo Doctor and branch and commit checks run in Linux validation under
 [#22](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/22). Required status checks
 and their live merge-gate proof are pending
 [#23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23). During bootstrap, run
 applicable established checks and report actual results in the PR, including any host or device
 limitations. Follow the active [repository protections](CODING_STANDARDS.md#61-active-repository-protections).
+
+## Merge checks
+
+After the workflows are on main, verify the source and exact name of each GitHub Actions
+check on a current PR. Require `Validation (Linux)`, `Validation (macOS)`, `Gitleaks`,
+`SonarQube quality gate` and `Native smoke (iOS and iPadOS)` in the existing Protect main
+ruleset. Require a current base. Retain PR-only squash, resolved conversations, linear
+history, no bypass, no deletion and no force pushes. The owner approves each merge.
+Review workflow changes for reduced scope, unsafe permissions and silent skips.
+
+The Maestro aggregate covers Home and native persistence on iPhone 17e, iPhone 17 Pro Max
+and iPad Pro 13-inch (M5). The selector in #128 permits two skip cases for the build
+and simulator jobs. Every changed path must belong to a single category, either
+recognized documentation or explicitly listed developer ticket helpers and documentation
+checker files. Mixed categories, unknown paths, empty diffs, app changes, workflow edits,
+dependencies, configuration and native test changes run the full matrix. Treat both sides
+of renames as changed. A failed comparison blocks the aggregate. The aggregate itself,
+platform validation, Gitleaks and Sonar must pass even for a permitted skip.
+
+For #23, record the base and head SHAs, run links and merge eligibility on a valid PR,
+then demonstrate failures for naming, types, tests, security and quality. Verify that
+advancing main blocks a green PR until synchronization, fresh checks and review.
+Use a conventional synchronization subject. Check the generated subject before
+relying on GitHub's Update branch suggestion. Resolve conflicts explicitly.
+Inspect issue linkage, criteria, title and evidence during review. Recheck before
+owner approval and record the final bootstrap decision before feature work.

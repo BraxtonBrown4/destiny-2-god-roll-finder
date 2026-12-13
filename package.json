@@ -53,6 +53,9 @@
     "check:names": "node scripts/checkNames.mjs",
     "check:docs": "markdownlint-cli2 && node scripts/checkDocumentation.mjs",
     "check:git": "node scripts/validateGit.mjs",
+    "check:expo": "CI=1 expo install --check",
+    "check:doctor": "CI=1 expo-doctor",
+    "validate": "npm run typecheck && npm run lint && node scripts/verify-eslint.cjs && npm run format:check && npm run check:names && npm run check:architecture && npm run check:docs && node --test scripts/*.test.mjs && node scripts/checkNativeDependencies.mjs && npm run test:ci && npm run check:expo && npm run check:doctor && npm audit && npm audit --omit=dev",
     "test": "jest",
     "test:ci": "jest --ci --runInBand --coverage"
   },
