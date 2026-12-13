@@ -51,6 +51,14 @@ smoke launch is recorded in the MVP. Android phone and tablet support is a stret
 [#20](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/20), outside the MVP test matrix.
 The Linux and macOS hosted validation jobs remain required by the MVP testing policy.
 
+The [application database integration suite](tests/integration/appDatabase.integration.test.ts) runs
+under Jest and uses file-backed SQLite through the pinned Node runtime. Only the Expo bridge is
+substituted in that suite. It exercises first open, reopen, upgrade, rollback, rejection of a newer
+schema, SQL bindings, and settings preservation during a simulated game data replacement.
+The [schema naming check](scripts/checkNames.test.mjs) inspects the migrated SQLite schema.
+The Release persistence smoke also opens the production Expo SQLite connection and checks that
+an application setting written before termination can be read after relaunch.
+
 `npm run test:ci` runs Jest noninteractively and measures application source under `src/`. It prints
 coverage and writes `coverage/coverage-summary.json` and `coverage/lcov.info`. The approved 80%
 new-code coverage target and exclusions are tracked in
