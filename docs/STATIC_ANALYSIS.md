@@ -23,10 +23,9 @@ nonempty report, checks its Git revision and SHA-256 digest, and submits analysi
 Only the scan step receives `SONAR_TOKEN`. Pushes to `main` run the same analysis
 to refresh the target baseline. The macOS job continues to validate the PR merge ref.
 
-Require the **SonarQube quality gate** check alongside both platform checks on the submitted SHA for enforcement. The scanner waits
+Protect main requires the **SonarQube quality gate** Actions job separately from both platform checks. The scanner waits
 up to 180 seconds for the analyzed revision's gate. A missing report, unavailable analysis,
-time limit or failing gate fails the job. Before making the check required, verify the
-actual GitHub protection in [#23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23).
+time limit or failing gate fails the job.
 
 GitHub withholds the Actions secret from forks and Dependabot. The Sonar job fails
 explicitly for those PRs. A maintainer can inspect the proposed changes and submit them
@@ -62,7 +61,7 @@ conditions for small changes. The samples were large enough to evaluate both con
   failed the scanner and Linux validation at `cb4b9ee` on 55.8% duplication. Coverage was 100%
   and the other five gate conditions passed.
 
-Required-check protection verification remains under #23.
+See [merge checks](../TESTING.md#merge-checks) for active enforcement.
 
 ## First CI-based main analysis
 
