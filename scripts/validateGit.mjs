@@ -11,7 +11,10 @@ const USAGE = `Usage: node scripts/validateGit.mjs <branch|title|squash> <value>
 
 function git(...args) {
   try {
-    return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return execFileSync('/usr/bin/git', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
   } catch (error) {
     throw new Error(
       `Git could not read the commit range. ${error.stderr?.trim() || error.message}`,
