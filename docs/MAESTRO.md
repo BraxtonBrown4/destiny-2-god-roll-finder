@@ -59,7 +59,7 @@ elapsed time including queueing. Compare a docs-only PR (1–3 minutes), a cold 
 for routine simulation). GitHub scopes PR-created caches to that PR. Cross-PR reuse
 is not guaranteed. Record queue delays separately.
 
-Use **Native smoke (iOS and iPadOS)** as the required context in #23. The aggregate
+Protect main requires **Native smoke (iOS and iPadOS)**. The aggregate
 accepts successful selection plus either successful build and matrix or an eligible
 skip decision with both jobs skipped. On a disposable PR, change the title assertion to an
 impossible value, verify assertion failure and blocked merge, then restore it and verify

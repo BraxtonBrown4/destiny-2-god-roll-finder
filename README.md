@@ -98,7 +98,7 @@ npm run check:git -- squash 'chore(git): validate Git metadata (#123)'
 node --test scripts/validateGit.test.mjs
 ```
 
-Use a checkout with full Git history. The commit check reports each invalid subject with its commit ID and exits with status 1 if any fail. See [Git conventions](./CODING_STANDARDS.md#6-git-and-pull-requests-approved-enforcement-pending) for the accepted formats and generated metadata policy.
+Use a checkout with full Git history. The commit check reports each invalid subject with its commit ID and exits with status 1 if any fail. See [Git conventions](./CODING_STANDARDS.md#6-git-and-pull-requests) for the accepted formats and generated metadata policy.
 
 ### Issue linkage and evidence
 

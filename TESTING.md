@@ -193,21 +193,14 @@ macOS 26 runners. Use local devices for additional compatibility evidence. Expo 
 only supports its bundled native modules, and local iOS signing has free-account limitations.
 Paid device farms and cloud builds require explicit approval.
 
-Expo Doctor and branch and commit checks run in Linux validation under
-[#22](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/22). Required status checks
-and their live merge-gate proof are pending
-[#23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23). During bootstrap, run
-applicable established checks and report actual results in the PR, including any host or device
-limitations. Follow the active [repository protections](CODING_STANDARDS.md#61-active-repository-protections).
-
 ## Merge checks
 
-After the workflows are on main, verify the source and exact name of each GitHub Actions
-check on a current PR. Require `Validation (Linux)`, `Validation (macOS)`, `Gitleaks`,
-`SonarQube quality gate` and `Native smoke (iOS and iPadOS)` in the existing Protect main
-ruleset. Require a current base. Retain PR-only squash, resolved conversations, linear
-history, no bypass, no deletion and no force pushes. The owner approves each merge.
-Review workflow changes for reduced scope, unsafe permissions and silent skips.
+[Protect main](CODING_STANDARDS.md#61-active-repository-protections) requires all five
+GitHub Actions checks on a branch current with `main`. Linux validation includes Expo
+Doctor and branch and commit checks. A missing, pending or failed required result
+blocks merging. Check `gh pr checks <number> --required` and
+`gh pr view <number> --json isDraft,baseRefOid,headRefOid,mergeStateStatus`.
+A conflict-free diff alone does not establish eligibility.
 
 The Maestro aggregate covers Home and native persistence on iPhone 17e, iPhone 17 Pro Max
 and iPad Pro 13-inch (M5). The selector in #128 permits two skip cases for the build
@@ -218,10 +211,14 @@ dependencies, configuration and native test changes run the full matrix. Treat b
 of renames as changed. A failed comparison blocks the aggregate. The aggregate itself,
 platform validation, Gitleaks and Sonar must pass even for a permitted skip.
 
-For #23, record the base and head SHAs, run links and merge eligibility on a valid PR,
-then demonstrate failures for naming, types, tests, security and quality. Verify that
-advancing main blocks a green PR until synchronization, fresh checks and review.
-Use a conventional synchronization subject. Check the generated subject before
-relying on GitHub's Update branch suggestion. Resolve conflicts explicitly.
-Inspect issue linkage, criteria, title and evidence during review. Recheck before
-owner approval and record the final bootstrap decision before feature work.
+If the branch falls behind, fetch the latest base and run
+`git merge --no-ff origin/main -m "chore(sync): incorporate current main"`
+on the ticket branch. Resolve conflicts explicitly and retain a conventional
+subject. Generated merge subjects also undergo commit validation. Push the
+synchronized branch, verify fresh checks and review the updated diff.
+
+Resolve review conversations and inspect issue linkage, criteria, title and
+evidence. Review workflow changes for reduced scope, unsafe permissions and
+silent skips. Recheck eligibility before owner approval. See
+[#23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23)
+for the enforcement evidence.

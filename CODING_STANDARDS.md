@@ -198,7 +198,7 @@ Run `node --test scripts/checkArchitecture.test.mjs` to verify the fixtures. CI 
 - Approved initial new-code coverage target: at least 80% where measurable and applicable, subject to bootstrap verification of SonarQube/free fallback; critical search, perk compatibility and update recovery behavior must have direct AC-linked tests regardless of coverage. Coverage does not prove correctness.
 - Use responsive layouts based on available window width (e.g. `useWindowDimensions`), safe areas and accessible controls; avoid phone-only fixed dimensions and unnecessary platform-specific code. Validate tablet layouts, keyboard, scrolling and orientation/window resizing within the supported matrix. No separate codebase, paid device farm or paid CI upgrade without approval.
 
-## 6. Git and pull requests (approved; enforcement pending)
+## 6. Git and pull requests
 
 Required branch names: `<type>/<issue-number>-<short-kebab-description>`, e.g. `feat/42-weapon-search`, `fix/57-manifest-retry`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`, `spike` (branch only as needed). Commit messages and PR titles must follow Conventional Commits, e.g. `feat(search): add partial weapon name matching`, `fix(manifest): preserve previous database`. Validate branch names and authored commits in CI and check the current PR title during technical review; squash merge only, with a compliant final subject and appropriate closing issue reference. Automatically delete merged branches, disallow direct and force pushes to `main`, require passing checks and resolution of PR conversations. Narrow exceptions for generated/bot commits and bootstrap must be documented.
 
@@ -223,9 +223,7 @@ Automatic deletion of merged development branches is enabled in repository setti
 
 During solo development, zero independent pull request approvals are required. All changes must still undergo review and applicable validation before merging.
 
-Required CI status checks and enforcement that the branch is current with `main` depend on workflow wiring in [issue #22](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/22) and ruleset enforcement in [issue #23](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/23). Until then, applicable established local validation checks must be completed and documented in each pull request.
-
-This temporary bootstrap limitation does not authorize bypassing existing repository protections.
+The branch must include current `main`. GitHub requires five checks from GitHub Actions (app ID `15368`) on the current revision: `Validation (Linux)`, `Validation (macOS)`, `Gitleaks`, `SonarQube quality gate` and `Native smoke (iOS and iPadOS)`. See [merge checks](TESTING.md#merge-checks) for simulator selection and synchronization.
 
 ## 7. Enforcement plan (free-first)
 
@@ -292,13 +290,13 @@ it once the upstream toolchain resolves an unaffected KaTeX release without the 
 a strict lockfile install, Markdown lint and math rendering, documentation regressions, and zero
 vulnerabilities in both full and production npm audits before removing it.
 
-## 11. Automated enforcement and quality gates (Standard #8 approved; implementation pending)
+## 11. Automated enforcement and quality gates (Standard #8 approved)
 
-- Use GitHub Actions and protected `main` / rulesets to require PRs and passing checks. Use the existing public repository on GitHub Free; verify that the required protections can be enforced. If hard protection is unavailable on the chosen plan, obtain explicit approval for a solution before feature development; reporting failures alone is not equivalent. No paid tools or upgrades without approval.
+- The public repository uses GitHub Free and the [active repository protections](#61-active-repository-protections). No paid tools or upgrades without approval.
 - Require a valid linked implementation issue with acceptance criteria; check branch and commit conventions in CI and review PR titles and evidence against the criteria. Each feature includes applicable tests and each reproducible bug fix a regression test. Human verification remains necessary for subjective AC; CI cannot establish that checked boxes are truthful.
 - Required check categories: naming and architecture boundaries, strict TypeScript checking, ESLint, Prettier, documentation and relative links, secret scanning, dependency vulnerability review, unit/component/real SQLite integration tests as applicable, built-app UI tests under the approved execution policy, Expo compatibility checks, coverage and static analysis. Apply the previously approved 80% new-code coverage target. Verify measurement and exclusions; approved duplication limit is at most 3% on new code, with zero unresolved blocking security issues, all required checks passing, and Sonar's applicable reliability/security/maintainability gate and security hotspot review. SonarQube Cloud is preferred if its free tier supports the workflow; otherwise use free local lint/coverage/duplication tools and document differences.
 - Provide a reproducible local `npm run validate` for host-compatible checks and separate documented native simulator/device commands. Use pinned tools and the lockfile; CI uses `npm ci`. Required checks must not be silently skipped, marked `continue-on-error`, or bypassed to merge. Keep exceptions narrow, explicitly approved and auditable. Protect workflow/validator changes through review where possible; use least-privilege CI permissions and no untrusted code with secrets.
-- Establish stable required status checks and verify them with passing and deliberately failing PRs before feature work. Test naming violations, type errors, failing tests and quality failures. Document any bootstrap exception, runner/plan constraints, and manual evidence requirements. Required CI status checks remain pending as documented in section 6.1.
+- Keep required check names stable. Verify changes against passing and failing cases, including naming violations, type errors, failing tests and quality failures. Record exceptions, runner limitations and manual evidence in the linked ticket.
 
 ## References
 
