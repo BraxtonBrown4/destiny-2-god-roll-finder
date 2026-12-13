@@ -199,7 +199,7 @@ Paid device farms and cloud builds require explicit approval.
 GitHub Actions checks on a branch current with `main`. Linux validation includes Expo
 Doctor and branch and commit checks. A missing, pending or failed required result
 blocks merging. Check `gh pr checks <number> --required` and
-`gh pr view <number> --json isDraft,baseRefOid,headRefOid,mergeStateStatus`.
+`gh pr view <number> --json isDraft,headRefOid,mergeStateStatus`.
 A conflict-free diff alone does not establish eligibility.
 
 The Maestro aggregate covers Home and native persistence on iPhone 17e, iPhone 17 Pro Max
