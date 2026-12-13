@@ -16,14 +16,18 @@ from the [compatibility matrix](../TESTING.md#iphone-and-ipad-compatibility).
 
 ## Build and selection
 
-Only changes confined to the explicit Markdown list in [the selector](../scripts/selectNative.mjs)
-omit native jobs. A mixed diff, unknown file, empty diff or rename out of application code
-runs the full suite. A failed diff blocks the gate. Other validation workflows are unchanged.
+[The selector](../scripts/selectNative.mjs) skips simulators only for a nonempty diff
+entirely in one of two groups. Documentation includes listed root Markdown files and
+Markdown under docs. Tooling includes only the listed ticket workflow helpers, their
+test and mock, and the documentation checker and its test. These tools have no role
+in building or running the app. Mixing groups, changing app code, dependencies, config,
+workflows or native tests, deleting app files, unknown paths and empty diffs all run
+the full matrix. Both sides of renames count. A failed diff blocks the gate.
+Other CI checks still run.
 
-The build job uses the npm download cache and a strict clean install. Until
-[PR #121](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/121) lands, a
-disposable export applies only its fixture and dependency delta at 1b2502e.
-Remove that bridge when #19 lands. Both suites use the same native modules.
+The build job uses the npm download cache and a strict clean install. Both suites use the same
+native modules. The persistence build copies the [tracked fixture](../tests/native/NativePersistenceSmoke.tsx)
+into the disposable Home route. Missing fixture data fails the build.
 
 The exact native cache key includes toolchain versions and tracked file hashes except
 TypeScript under src, Markdown under docs and YAML flows under tests/e2e.
@@ -56,8 +60,8 @@ for routine simulation). GitHub scopes PR-created caches to that PR. Cross-PR re
 is not guaranteed. Record queue delays separately.
 
 Use **Native smoke (iOS and iPadOS)** as the required context in #23. The aggregate
-accepts successful selection plus either successful build and matrix or documentation-only
-selection with both jobs skipped. On a disposable PR, change the title assertion to an
+accepts successful selection plus either successful build and matrix or an eligible
+skip decision with both jobs skipped. On a disposable PR, change the title assertion to an
 impossible value, verify assertion failure and blocked merge, then restore it and verify
 fresh success. Local execution cannot override a failed hosted check.
 
@@ -77,3 +81,13 @@ The cached attempt saved 29m 06s overall. The cold build exceeded 30 minutes by 
 The cached workflow exceeded the routine 10-minute target by 6m 37s. The slowest
 simulator determined most of the cached duration. These are two observations on the
 same revision, not evidence of typical timing across PRs.
+
+## Control evidence
+
+The [documentation control](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/49036207261)
+selected only documentation and completed the aggregate in 15 seconds including selection.
+The [negative control](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/49036207438/job/150831673678)
+failed on the impossible title. The restored Home flow passed before cancellation.
+The aggregate failed. The full recovery job did not complete. The owner accepted this
+limitation. The [unmodified matrix](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/49036177544)
+passed on all three devices independently.

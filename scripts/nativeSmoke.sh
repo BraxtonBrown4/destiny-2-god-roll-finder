@@ -48,14 +48,7 @@ build() (
   mkdir "$src"
   git archive "$revision" | tar -x -C "$src"
   fixture=tests/native/NativePersistenceSmoke.tsx
-  if [[ ! -f "$src/$fixture" ]]; then
-    # Temporary #121 bridge. Apply only the dependency delta, never replace PR manifests.
-    ref=1b2502e38f3cadb35aa06c396b6f6ffcc617ca87
-    git init -q "$work/fixture"
-    git -C "$work/fixture" fetch --depth=2 https://github.com/BraxtonBrown4/destiny-2-god-roll-finder.git "$ref"
-    git -C "$work/fixture" diff "$ref^" "$ref" -- "$fixture" package.json package-lock.json > "$work/fixture.patch"
-    git -C "$src" apply --no-index "$work/fixture.patch"
-  fi
+  [[ -s "$src/$fixture" ]] || { echo "Missing native persistence fixture" >&2; exit 1; }
   cd "$src"
   node -e 'const app=require("./app.json");app.expo.ios.bundleIdentifier=process.argv[1];require("fs").writeFileSync("app.json",JSON.stringify(app))' "$id"
   npm ci --strict-peer-deps --strict-allow-scripts

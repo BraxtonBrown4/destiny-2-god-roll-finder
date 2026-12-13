@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -27,6 +27,16 @@ test('native selection handles docs, mixed changes, renames and unknown revision
       encoding: 'utf8',
       env: { ...process.env, PATH: '/nonexistent' },
     });
+  function change(...files) {
+    for (const file of files) {
+      mkdirSync(dirname(join(cwd, file)), { recursive: true });
+      writeFileSync(join(cwd, file), 'fixture', { flag: 'a' });
+    }
+    commit();
+    const result = select('HEAD^');
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  }
   git('init', '-q');
   writeFileSync(join(cwd, 'app.ts'), 'initial');
   commit();
@@ -38,4 +48,31 @@ test('native selection handles docs, mixed changes, renames and unknown revision
   commit();
   assert.equal(select('HEAD^^').stdout, 'native=true\n');
   assert.notEqual(select('invalid-revision').status, 0);
+  assert.equal(change('docs/MAESTRO.md', 'README.md'), 'native=false\n');
+  assert.equal(
+    change('scripts/devGit.mjs', 'scripts/checkDocumentation.test.mjs'),
+    'native=false\n',
+  );
+  assert.equal(change('README.md', 'scripts/devGit.mjs'), 'native=true\n');
+  assert.equal(change('scripts/devWorkflow.mjs', 'src/app/index.tsx'), 'native=true\n');
+  for (const file of [
+    'src/app/index.tsx',
+    'src/services/database.ts',
+    'app.json',
+    'package.json',
+    'package-lock.json',
+    'tests/native/NativePersistenceSmoke.tsx',
+    'tests/e2e/home.e2e.yaml',
+    '.github/workflows/native-smoke.yml',
+    'scripts/nativeSmoke.sh',
+    'scripts/selectNative.mjs',
+    'scripts/newTool.mjs',
+    'docs/file.js',
+    'unknown.md',
+  ]) {
+    assert.equal(change(file), 'native=true\n', file);
+  }
+  git('rm', 'app.json');
+  commit();
+  assert.equal(select('HEAD^').stdout, 'native=true\n');
 });
