@@ -132,7 +132,7 @@ signing is subject to Apple's device and provisioning limits.
 
 ## Native SQLite and file persistence
 
-Run the [#19](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/19)
+For optional local diagnosis, run the [#19](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/19)
 [smoke fixture](tests/native/NativePersistenceSmoke.tsx) on a local Mac with a supported Xcode
 simulator from the compatibility matrix above. It uses the pinned Expo SQLite and FileSystem
 modules in a native build. It uses synthetic data and needs no Bungie API key, signing team,
@@ -188,7 +188,8 @@ The [PR validation workflow](.github/workflows/pr-validation.yml) runs on free s
 macOS runners for the public repository. The macOS job runs the native dependency probe, Jest and
 Node regressions. Linux also runs type checking, lint and its fixtures, formatting, naming,
 architecture, documentation validation, Expo compatibility and both npm audits.
-The simulator and device checks use local tooling first. Expo Go
+The separate Maestro workflow in #128 runs applicable simulator checks on standard
+macOS 26 runners. Use local devices for additional compatibility evidence. Expo Go
 only supports its bundled native modules, and local iOS signing has free-account limitations.
 Paid device farms and cloud builds require explicit approval.
 
@@ -209,9 +210,13 @@ history, no bypass, no deletion and no force pushes. The owner approves each mer
 Review workflow changes for reduced scope, unsafe permissions and silent skips.
 
 The Maestro aggregate covers Home and native persistence on iPhone 17e, iPhone 17 Pro Max
-and iPad Pro 13-inch (M5). Only an explicitly recognized docs-only diff may skip the
-build and matrix. The aggregate itself must succeed. Before rollout, record which
-checks are live. Missing checks cannot count as passing.
+and iPad Pro 13-inch (M5). The selector in #128 permits two skip cases for the build
+and simulator jobs. Every changed path must belong to a single category, either
+recognized documentation or explicitly listed developer ticket helpers and documentation
+checker files. Mixed categories, unknown paths, empty diffs, app changes, workflow edits,
+dependencies, configuration and native test changes run the full matrix. Treat both sides
+of renames as changed. A failed comparison blocks the aggregate. The aggregate itself,
+platform validation, Gitleaks and Sonar must pass even for a permitted skip.
 
 For #23, record the base and head SHAs, run links and merge eligibility on a valid PR,
 then demonstrate failures for naming, types, tests, security and quality. Verify that
