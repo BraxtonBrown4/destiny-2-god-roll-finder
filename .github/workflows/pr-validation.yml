@@ -50,6 +50,15 @@ jobs:
             echo "::error::Expected npm $EXPECTED_NPM_VERSION bundled with the pinned Node.js release, found $npm_version."
             exit 1
           fi
+      - name: Validate branch and introduced commits
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        env:
+          BRANCH: ${{ github.head_ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node scripts/validateGit.mjs branch "$BRANCH"
+          node scripts/validateGit.mjs commits "$BASE" "$HEAD_SHA"
       - name: Install locked dependencies with strict peer and lifecycle policies
         id: install
         run: npm ci --strict-peer-deps --strict-allow-scripts
@@ -80,15 +89,58 @@ jobs:
       - name: Check architecture
         if: runner.os == 'Linux'
         run: npm run check:architecture
+      - name: Check Expo package compatibility
+        if: runner.os == 'Linux'
+        run: npm run check:expo
+      - name: Run pinned Expo Doctor
+        if: runner.os == 'Linux'
+        run: npm run check:doctor
       - name: Audit all dependencies
         if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
         run: npm audit
       - name: Audit production dependencies
         if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
         run: npm audit --omit=dev
-
-      - name: Require an eligible SonarQube Cloud analysis and Jest LCOV
+      - name: Bind Jest coverage to the tested revision
         if: runner.os == 'Linux'
+        run: |
+          [[ -s coverage/lcov.info ]]
+          git rev-parse HEAD > coverage/revision.txt
+          sha256sum coverage/lcov.info > coverage/lcov.sha256
+      - name: Publish Jest LCOV for the quality gate
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: lcov-${{ github.run_id }}-${{ github.sha }}
+          path: |
+            coverage/lcov.info
+            coverage/revision.txt
+            coverage/lcov.sha256
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  sonar:
+    name: SonarQube quality gate
+    needs: validate
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Require successful validation
+        env:
+          VALIDATION: ${{ needs.validate.result }}
+        run: '[[ "$VALIDATION" == success ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: lcov-${{ github.run_id }}-${{ github.sha }}
+          path: coverage
+      - name: Require an eligible SonarQube Cloud analysis and Jest LCOV
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
@@ -99,12 +151,13 @@ jobs:
             echo "::error::SonarQube Cloud cannot scan this PR without a trusted same-repository branch. See docs/STATIC_ANALYSIS.md."
             exit 1
           fi
-          test -s coverage/lcov.info || {
+          [[ "$(cat coverage/revision.txt)" == "$(git rev-parse HEAD)" ]]
+          sha256sum --check coverage/lcov.sha256
+          [[ -s coverage/lcov.info ]] || {
             echo "::error::Jest did not produce coverage/lcov.info."
             exit 1
           }
       - name: Run SonarQube Cloud analysis and require a passing quality gate
-        if: runner.os == 'Linux'
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           scannerVersion: '8.5.0.16571'

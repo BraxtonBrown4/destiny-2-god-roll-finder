@@ -16,10 +16,10 @@ body:
     id: acceptance-criteria
     attributes:
       label: Acceptance criteria
-      description: Write individually numbered, nonempty, verifiable Markdown checklist items. Replace the examples with actual requirements.
+      description: Describe the observable outcomes required for completion.
       placeholder: |
-        - [ ] AC-1: Describe an observable outcome.
-        - [ ] AC-2: Describe another observable outcome.
+        - Describe an observable outcome.
+        - Describe another observable outcome.
     validations:
       required: true
   - type: textarea
@@ -28,9 +28,7 @@ body:
       label: Test and verification expectations
       description: Identify tests or manual evidence for each AC, including relevant success, failure, and edge cases. Explain manual verification when automation is impractical.
       placeholder: |
-        AC-1:
-        AC-2:
-        Applicable validation commands:
+        How will you verify the outcomes?
     validations:
       required: true
   - type: textarea
