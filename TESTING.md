@@ -43,8 +43,9 @@ evidence, see the [README](README.md#git-conventions) and the
 
 Use deterministic fixtures in required CI. For device and simulator evidence, record the app build,
 OS version, device or simulator model, toolchain and observed behavior. The initial iPhone Expo Go
-smoke launch is recorded in the MVP. Android feasibility is tracked separately in
-[#20](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/20).
+smoke launch is recorded in the MVP. Android phone and tablet support is a stretch goal tracked in
+[#20](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/20), outside the MVP test matrix.
+The Linux and macOS hosted validation jobs remain required by the MVP testing policy.
 
 `npm run test:ci` runs Jest noninteractively and measures application source under `src/`. It prints
 coverage and writes `coverage/coverage-summary.json` and `coverage/lcov.info`. The approved 80%
@@ -171,8 +172,11 @@ npx expo run:ios --configuration Release --no-bundler --device
    both rows and compares the persisted file byte for byte.
 
 Record the tested commit, Xcode version, simulator model and OS, termination and launch output,
-and screenshots or the exact messages from all three checks. Native execution evidence is
-pending. Keep the temporary Home route and native project changes in the disposable worktree.
+and screenshots or the exact messages from all three checks. The [hosted three-device Release
+matrix](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/49036177544) passed
+using fixture revision `1b2502e` and its dependency delta. This is simulator evidence, not
+physical-device evidence. Keep the temporary Home route and native project changes in the
+disposable worktree.
 
 ## Bootstrap limits and cost
 

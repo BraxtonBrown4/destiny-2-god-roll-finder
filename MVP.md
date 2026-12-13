@@ -1,6 +1,6 @@
 # Destiny 2 God Roll Finder — MVP
 
-**Status:** Finalized v1.13 · MVP scope approved · Repository bootstrap in progress (initial iPhone smoke launch successful)
+**Status:** Finalized v1.14 · MVP scope approved · Repository bootstrap in progress (initial iPhone smoke launch successful)
 
 This document is the approved MVP baseline. Stretch goals are outside the MVP. Future scope changes should be explicitly agreed and recorded in GitHub before implementation.
 
@@ -194,7 +194,11 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 
 ## 3. Stretch goals (outside MVP)
 
+- **Android phone and tablet support:** Deferred by the owner on December 11, 2026. Evaluate compatibility, persistent storage, navigation, responsive layouts, automated UI testing and costs before implementing support. Track feasibility in [#20](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/20); no Android testing or release is required for the MVP.
 - **Drop sources:** Show where weapons can be acquired, either on Weapon Details or a page reachable from it.
+- **Weapon-type browsing in God Roll Finder:** Use the existing God Roll Finder, not a separate browser page. Select exactly one weapon type and leave the other filter groups unrestricted; pressing Search lists every eligible weapon of that type, including distinct versions and unobtainable weapons. The existing MVP filter semantics already support this for non-exotic weapons; do not create duplicate functionality or change MVP requirements. Whether a future browse mode includes exotics needs separate owner approval; the existing exotic exclusion remains in force.
+- **Loot Finder (concept — needs refinement):** Add a dedicated search page alongside Weapon Search, God Roll Finder and future Perk Search/Armor Finder. Browse all known drops and filter by one or more applicable in-game sources, including planets/destinations, public events, strikes, dungeons, raids, seasonal events and other activities. Aim to cover all reward types, including weapons, armor, cosmetics, materials and other items where reliable records exist. Refine source hierarchy, encounter-specific pools, historical versus current availability and filter behavior before implementation. Reuse acquisition data from the Drop sources stretch goal; identify incomplete or unverified loot pools and do not claim completeness without evidence.
+- **Database-grounded AI finder (concept — needs refinement):** Provide a narrowly scoped natural-language lookup assistant for finding existing app records, such as armor with a described passive or weapons with a desired effect. Return structured, validated results linked to actual database item identifiers, distinguishing exact matches, clearly labeled similar matches and no verified match. Include a tappable in-app link on every exact or similar item result that opens its corresponding details page using the validated item identifier. Reuse the existing details routes (including future armor and other supported item details); never fabricate a route or item link, and explicitly indicate when a details page is not available. Restrict the assistant to read-only allowlisted, parameterized retrieval through existing repository/search interfaces, with bounded queries and response sizes; do not permit arbitrary SQL, writes, app-control actions, general-purpose chat or unsupported factual claims. Use installed database records as the sole factual authority; model-generated text must not invent items or effects. Investigate a local Llama-family or other suitable model and retrieval approach (not necessarily custom training), device performance, model licensing, privacy, grounding and cost before implementation. No paid service or dedicated backend is approved. Armor, perk and loot results depend on the relevant future data coverage.
 - **Multiple tabs:** Browser-style tabs for Weapon Search, God Roll Finder, and weapon details, allowing users to keep multiple weapons/views open.
 - **Weapon stat comparison:** Compare stats of two selected weapons.
 - **Weapon release date:** Display the original release date of the specific weapon version on Weapon Details where reliable data is available. Investigate date sources; do not substitute the Manifest update date or invent an exact date.
@@ -279,7 +283,7 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 
 ### Release readiness
 
-- [ ] Successfully tested on a physical iPhone and on the approved compatibility matrix, including iPad simulator coverage and physical iPad testing if available; Android coverage required if accepted into MVP.
+- [ ] Successfully tested on a physical iPhone and on the approved compatibility matrix, including iPad simulator coverage and physical iPad testing if available; Android coverage is outside the MVP.
 - [ ] Project setup and architecture documented.
 - [ ] All MVP GitHub tickets completed, linked to merged PRs, with verified acceptance criteria.
 - [ ] Required GitHub Actions checks and merge protection configured and verified (section 9).
@@ -354,13 +358,13 @@ Follow the finalized companion `CODING_STANDARDS.md` v1.2. All eight engineering
 
 - Before feature development, document the supported OS versions, device families and toolchain versions, and define a device/OS compatibility test matrix. Test the minimum and current supported OS versions where available, compact and large phone displays, and at least one physical iPhone. Exact support targets and runner implementation remain pending bootstrap; test cadence is approved in `CODING_STANDARDS.md`; do not claim untested platform support.
 - Every UI feature requires accompanying automated component tests where feasible, plus end-to-end UI coverage for applicable user flows. Require applicable automated tests to pass before merging and document manual device/visual verification for criteria that cannot be automated. Verify app/dependency upgrades, database migrations and preservation of existing game data and settings.
-- Use free local tools and CI within available quotas. Document and obtain approval for any limitations or functionality with no free equivalent. See `CODING_STANDARDS.md` sections 5.1–5.2 for approved execution policy and pending implementation details. No paid device farm is approved. iPad support is in MVP; Android phone and tablet support is conditional as described in section 11.2.
+- Use free local tools and CI within available quotas. Document and obtain approval for any limitations or functionality with no free equivalent. See `CODING_STANDARDS.md` sections 5.1–5.2 for approved execution policy and pending implementation details. No paid device farm is approved. iPhone and iPad are the MVP targets; Android phone and tablet support is deferred to stretch goals.
 
-### 11.2 Device scope amendment (approved tablet support; Android conditional)
+### 11.2 Device scope amendment (iPhone and iPad; Android deferred)
 
 - MVP supports iPhone and iPad, with responsive layouts suitable for both phone and tablet screen sizes. Exact minimum iOS/iPadOS versions, orientations and matrix are decided during bootstrap. No separate tablet feature set is required.
-- Android phone and tablet support is a conditional MVP target. Before feature development, a bootstrap spike must verify Expo dependency compatibility, SQLite/Manifest handling, file/image persistence, navigation, responsive layout, and UI testing on Android; estimate incremental engineering and testing work and disclose costs. Include Android in MVP if the added work is modest and no unapproved costs are needed; otherwise record Android support as a stretch goal. Final decision requires user review of spike results.
-- Share React Native application logic and UI where practical. Test supported platforms using local Xcode simulators, Android Studio emulators, Maestro and physical devices where available. Record untested devices explicitly. Android store distribution is separate from MVP development and must follow the free-first policy.
+- Android phone and tablet support is a stretch goal, not an MVP target. The owner approved this scope amendment on December 11, 2026. The feasibility spike in #20 is no longer a prerequisite for feature development. Retain existing MVP order identifiers; former order 18 is retired, leaving 74 numbered MVP tickets and 20 bootstrap milestones.
+- Share React Native application logic and UI where practical. Test MVP platforms using local Xcode simulators, Maestro and physical devices where available. Android emulator and device verification is deferred with Android support. Record untested devices explicitly. Android store distribution is separate from MVP development and must follow the free-first policy.
 - References: [Expo SQLite](https://docs.expo.dev/versions/latest/sdk/sqlite/), [Expo Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/), [Expo app configuration](https://docs.expo.dev/versions/latest/config/app/), [React Native window dimensions](https://reactnative.dev/docs/useWindowDimensions).
 
 ### 11.3 Incremental UI/UX review during implementation (approved)
