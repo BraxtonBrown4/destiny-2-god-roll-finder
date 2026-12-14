@@ -25,3 +25,23 @@ authorization covers limited private development under [issue #24][bungie-review
 
 [manifest-endpoint]: https://bungie-net.github.io/multi/operation_get_Destiny2-GetDestinyManifest.html
 [bungie-review]: https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/24#issuecomment-7681033442
+
+## Archive staging
+
+Pass the selected English metadata to
+[ManifestDownloader.download](../src/services/manifestDownloader.ts) with a progress callback.
+The downloader rechecks the path, uses Expo SDK 58 fetch without credentials or redirects,
+and streams the original archive to a new exclusive file in Expo's temporary cache. The
+callback receives bytes written and a total from Content-Length when usable. A null total
+means indeterminate progress. Only a staged result indicates success.
+
+A single download can run at a time. The network deadline is five minutes and the archive
+limit is 512 MiB to bound resource use. Length and ZIP framing checks catch malformed or
+incomplete transfers. They do not establish archive integrity or SQLite validity. Extraction,
+validation and activation belong to later steps. No installed data is opened or changed.
+
+On success the caller owns the temporary URI and should call discard after use (false
+indicates removal failed). Cache files can be evicted. On failure the service attempts to
+remove only its own partial file. Offer manual retry for failed or cleanup-failed results.
+The latter indicates that temporary data may remain. A busy result leaves the existing
+operation running. Tests use synthetic bytes and mocked Expo I/O without live Bungie access.

@@ -45,6 +45,11 @@ export type ManifestVersionResult =
 
 type AttemptResult = ManifestMetadataResult | { status: 'retryable'; reason: TransientFailure };
 
+/** Restricts archive requests to root-relative Bungie content paths. */
+export function isManifestPath(path: unknown): path is string {
+  return typeof path === 'string' && SQLITE_CONTENT_PATH.test(path);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -69,12 +74,7 @@ function parseMetadata(body: string): ManifestMetadataResult {
 
   const { version, mobileWorldContentPaths } = envelope.Response;
   const contentPath = mobileWorldContentPaths.en;
-  if (
-    typeof version !== 'string' ||
-    version.trim() === '' ||
-    typeof contentPath !== 'string' ||
-    !SQLITE_CONTENT_PATH.test(contentPath)
-  ) {
+  if (typeof version !== 'string' || version.trim() === '' || !isManifestPath(contentPath)) {
     return { status: 'malformed' };
   }
 
