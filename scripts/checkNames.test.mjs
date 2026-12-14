@@ -3,8 +3,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { migrateAppDatabase } from '../src/database/appMigrations.ts';
 import { validateNames } from './checkNames.mjs';
 import { validateSqliteNames } from './sqliteNames.mjs';
 
@@ -168,6 +170,43 @@ test('checks reusable SQLite table, column and ordered index identifiers', () =>
       'Index "idx_weapon_perk_perk_hash_weapon_hash" on "weapon_perk" must follow idx_<table>_<columns> (idx_weapon_perk_weapon_hash_perk_hash).',
     ],
   );
+});
+
+test('owned table, column and index names follow SQLite naming standards', async (context) => {
+  const database = new DatabaseSync(':memory:');
+  context.after(() => database.close());
+  await migrateAppDatabase({
+    execAsync: (sql) => database.exec(sql),
+    getAllAsync: (sql) => database.prepare(sql).all(),
+    runAsync: (sql, ...params) => database.prepare(sql).run(...params),
+  });
+
+  const tables = database
+    .prepare(
+      "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name",
+    )
+    .all();
+  assert.deepEqual(
+    tables.map(({ name }) => name),
+    ['app_settings', 'manifest_installations', 'schema_migrations', 'transient_state_entries'],
+  );
+
+  const columns = database.prepare('SELECT name FROM pragma_table_info(?) ORDER BY cid');
+  const indexes = database.prepare("SELECT name FROM pragma_index_list(?) WHERE origin = 'c'");
+  const indexColumns = database.prepare('SELECT name FROM pragma_index_info(?) ORDER BY seqno');
+  for (const { name: table } of tables) {
+    assert.deepEqual(
+      validateSqliteNames({
+        table,
+        columns: columns.all(table).map(({ name }) => name),
+        indexes: indexes.all(table).map(({ name }) => ({
+          name,
+          columns: indexColumns.all(name).map((column) => column.name),
+        })),
+      }),
+      [],
+    );
+  }
 });
 
 test('CLI validates index paths, ignores untracked files and fails with actionable stderr', (context) => {

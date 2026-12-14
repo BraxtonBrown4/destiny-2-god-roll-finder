@@ -2,7 +2,7 @@
 
 The MVP is a React Native and Expo Router application with no dedicated backend. The current
 scaffold consists of the root stack and Home route in [src/app/](src/app/), plus bundled artwork in
-[assets/](assets/). Search, Manifest loading and SQLite persistence are planned.
+[assets/](assets/). Search and Manifest loading are planned.
 
 ## Feature layout
 
@@ -36,6 +36,24 @@ Bungie key as an empty placeholder. Use an ignored `.env.local` for local config
 integration exists. Treat values bundled in a mobile app as extractable and keep private secrets
 out of app code, Git and logs. Bungie access and content-use review is tracked in
 [#24](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/24).
+
+## Application SQLite
+
+`openAppDatabase` opens `app-state.db` in Expo SQLite's app database directory and applies the
+pending owned migrations before returning a connection. The caller closes the connection when
+finished. The migration runner takes a SQLite write lock before reading history and commits the
+changes and version records together. Append each new version to the migration list without
+editing versions that have shipped. An unsupported migration history causes initialization to fail.
+
+`AppStateRepository` keeps preferences in `app_settings`, disposable operation entries in
+`transient_state_entries`, and the last successful activation in `manifest_installations`.
+The future installer replaces only the separate game data file and calls
+`recordManifestInstallation` after activation succeeds. It can clear transient entries independently
+of settings. Migrations run against `app-state.db`.
+
+`schema_migrations` tracks the application database schema version. The app version comes from
+Expo's [app configuration](app.json) and the installed Manifest version comes from Bungie via
+the installation record. These values advance independently.
 
 ## Bootstrap decisions
 
