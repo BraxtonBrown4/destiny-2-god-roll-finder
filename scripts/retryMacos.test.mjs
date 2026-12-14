@@ -60,14 +60,17 @@ function fixture(kind = 'validation') {
     ],
   });
   if (kind === 'build') jobs[3].conclusion = 'skipped';
+  const workflowBlob = 'd'.repeat(40);
   const data = {
     run,
     pr,
     jobs,
     latest: structuredClone(run),
     newest: 5,
-    blob: base.sha,
-    branch: head.sha,
+    blob: workflowBlob,
+    branch: base.sha,
+    behind: 0,
+    comparisons: [],
     posts: [],
     second: 'success',
     actor: 'github-actions[bot]',
@@ -86,10 +89,17 @@ function fixture(kind = 'validation') {
       return;
     }
     if (path === 'actions/runs/5') return data.latest;
+    if (path.startsWith('compare/')) {
+      data.comparisons.push(path);
+      if (data.unavailable) throw new Error('Comparison unavailable');
+      const result = { base_commit: { sha: data.branch }, behind_by: data.behind };
+      data.afterCompare?.();
+      return result;
+    }
     if (path === 'branches/main') return { commit: { sha: data.branch } };
     if (path === 'pulls/4') return pr;
     if (path.startsWith('contents/'))
-      return { sha: path.endsWith(head.sha) ? data.blob : base.sha };
+      return { sha: path.endsWith(run.head_sha) ? data.blob : workflowBlob };
     if (path.startsWith('actions/workflows/6/runs?'))
       return { workflow_runs: [{ id: data.newest }] };
     if (path === 'actions/runs/5/attempts/1/jobs')
@@ -177,4 +187,66 @@ test('stop at observation limit or unrelated retry', async () => {
     assert.equal(f.posts.length, 1);
     assert.equal(f.waits, status === 'queued' ? 90 : 1);
   }
+});
+
+test('refreshed base on both the historical run and live PR cannot hide a stale head', async () => {
+  const f = fixture();
+  f.branch = 'c'.repeat(40);
+  f.pr.base.sha = f.branch;
+  for (const run of [f.run, f.latest]) run.pull_requests = [structuredClone(f.pr)];
+  f.behind = 1;
+  await f.execute();
+  assert.deepEqual(f.comparisons, [`compare/${f.branch}...${f.run.head_sha}`]);
+  assert.deepEqual(f.posts, []);
+});
+
+test('a refreshed linked PR head cannot replace the original run SHA', async () => {
+  const f = fixture();
+  f.pr.head.sha = 'c'.repeat(40);
+  f.run.pull_requests = [structuredClone(f.pr)];
+  f.latest.pull_requests = [structuredClone(f.pr)];
+  await f.execute();
+  assert.deepEqual(f.posts, []);
+});
+
+test('require a numeric zero from the comparison on every retry', async () => {
+  for (const behind of [undefined, null, '0', 1]) {
+    const f = fixture();
+    f.second = 'failure';
+    f.afterCompare = () => {
+      f.behind = behind;
+    };
+    await f.execute();
+    assert.deepEqual(f.comparisons, Array(2).fill(`compare/${f.branch}...${f.run.head_sha}`));
+    assert.deepEqual(f.posts, ['actions/jobs/10/rerun']);
+  }
+});
+
+for (const [revision, change] of Object.entries({
+  main: (f) => (f.branch = 'c'.repeat(40)),
+  head: (f) => (f.pr.head.sha = 'c'.repeat(40)),
+  base: (f) => (f.pr.base.sha = 'c'.repeat(40)),
+  state: (f) => (f.pr.state = 'closed'),
+}))
+  test(`recheck ${revision} after comparison and before POST`, async () => {
+    const f = fixture();
+    f.afterCompare = () => change(f);
+    await f.execute();
+    assert.equal(f.comparisons.length, 1);
+    assert.deepEqual(f.posts, []);
+  });
+
+test('multiple unassigned simulator cancellations require manual investigation', async () => {
+  const f = fixture('simulator');
+  const { id, name } = f.jobs[4];
+  f.jobs[4] = { ...f.jobs[0], id, name };
+  await f.execute();
+  assert.deepEqual(f.posts, []);
+});
+
+test('comparison API errors stop recovery without a POST', async () => {
+  const f = fixture();
+  f.unavailable = true;
+  await assert.rejects(f.execute(), /Comparison unavailable/);
+  assert.deepEqual(f.posts, []);
 });

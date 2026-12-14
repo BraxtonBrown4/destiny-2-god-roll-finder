@@ -95,21 +95,34 @@ async function current(run, repo, api) {
     link.head.ref !== run.head_branch
   )
     return false;
-  // A PR must not redefine the allowlisted jobs or their dependencies.
-  const file = `contents/${run.path}?ref=`;
-  const base = await api(file + link.base.sha);
-  const head = await api(file + run.head_sha);
-  if (!sha(base.sha) || base.sha !== head.sha) return false;
   const pr = await api(`pulls/${link.number}`);
   return (
+    pr.number === link.number &&
     pr.state === 'open' &&
     pr.head.repo.id === repo &&
     pr.base.repo.id === repo &&
     pr.head.ref === run.head_branch &&
     pr.head.sha === run.head_sha &&
     pr.base.ref === 'main' &&
-    pr.base.sha === link.base.sha
+    pr.base.sha === link.base.sha &&
+    (await api('branches/main')).commit.sha === link.base.sha
   );
+}
+
+async function eligibleRevision(run, repo, api) {
+  if (!(await current(run, repo, api))) return false;
+  if (run.event === 'push') return true;
+
+  // GitHub can refresh the associated PR even on historical runs.
+  const [link] = run.pull_requests;
+  const comparison = await api(`compare/${link.base.sha}...${run.head_sha}`);
+  if (comparison.base_commit?.sha !== link.base.sha || comparison.behind_by !== 0) return false;
+
+  // A PR must not redefine the allowlisted jobs or their dependencies.
+  const file = `contents/${run.path}?ref=`;
+  const base = await api(file + link.base.sha);
+  const head = await api(file + run.head_sha);
+  return sha(base.sha) && base.sha === head.sha;
 }
 
 export async function recover({ workflow_run: run, repository }, api, wait = delay) {
@@ -138,8 +151,9 @@ export async function recover({ workflow_run: run, repository }, api, wait = del
       `actions/workflows/${run.workflow_id}/runs?event=${run.event}&head_sha=${run.head_sha}&per_page=1`,
     );
     if (recent.workflow_runs[0]?.id !== run.id) return 'Superseded run';
-    if (!(await current(run, repo, api))) return 'Closed, stale or unsupported revision';
-    const latest = await api(path);
+    if (!(await eligibleRevision(run, repo, api))) return 'Closed, stale or unsupported revision';
+    const [latest, stillCurrent] = await Promise.all([api(path), current(run, repo, api)]);
+    if (!stillCurrent) return 'Revision changed before retry';
     if (
       latest.id !== run.id ||
       latest.workflow_id !== run.workflow_id ||

@@ -161,7 +161,8 @@ device tests are described in [Testing](TESTING.md). See [merge checks](TESTING.
 
 The [recovery workflow](.github/workflows/retry-macos.yml) runs from the default branch.
 For a failed first run it requires one cancelled macOS job with zero runner IDs, blank
-runner names and no steps. Only the known prerequisite guard may fail. It rejects
+runner names and no steps. Multiple cancelled jobs require manual investigation.
+Only the known prerequisite guard may fail. It rejects
 whole-run cancellations, changed workflow definitions on PRs, forks, stale heads or
 bases, incomplete data and competing attempts. Keep the job names, matrix, runner
 labels and guard steps in [the policy](scripts/retryMacos.mjs) synchronized with CI.
@@ -170,8 +171,14 @@ GitHub's [job rerun API](https://docs.github.com/en/rest/actions/workflow-runs#r
 also schedules dependents. Because [token events](https://docs.github.com/en/actions/concepts/security/github_token)
 can suppress new workflows, the same Linux job checks attempt two once per minute
 for up to 90 minutes. Only a bot-triggered second attempt can qualify for a final retry.
-The API cannot atomically lock a PR revision during submission. Avoid concurrent manual
-reruns. GitHub exposes no definitive cause for an individual unassigned cancellation.
+
+GitHub can refresh historical runs' linked PR metadata. Before each retry the controller
+checks that the open PR still points to the run head and current `main`, then compares
+those exact commits. The head must include all of `main` (`behind_by` must be zero).
+Missing comparison evidence blocks recovery. It rechecks the PR, `main` and run attempt
+immediately before submission. GitHub cannot make these reads and the rerun atomic.
+A push, closure or manual rerun can still race the request. Avoid concurrent manual reruns.
+GitHub exposes no definitive cause for an individual unassigned cancellation.
 
 Inspect the recovery log for the run ID, retry requests or stop reason. If blocked,
 verify the current PR and attempt, check runner and step evidence and investigate any
