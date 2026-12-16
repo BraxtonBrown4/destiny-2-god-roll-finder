@@ -24,9 +24,7 @@ Application behavior follows the [object-oriented design standard](CODING_STANDA
 - Check the Bungie Manifest version at startup. Stage and validate a replacement before activating
   it and recording the new installed version. Preserve the previous usable database if an update
   fails.
-- Store game records in local SQLite and downloaded artwork in persistent app storage. Query SQLite
-  for searches and details so they work offline after initialization. Use Bungie hashes to identify
-  distinct weapon versions.
+- Query the original, unmodified English Bungie SQLite Manifest for game data in the provisional private development path. Use Bungie hashes to identify distinct weapon versions. Persistent derived game data and downloaded images require separate permission; see the approved provisional plan below.
 - Keep user settings separate from replaceable game data. Keep temporary download and processing
   state separate from both. Treat the app build version, SQLite schema version and installed
   Manifest version as independent values.
@@ -36,6 +34,19 @@ Bungie key as an empty placeholder. Use an ignored `.env.local` for local config
 integration exists. Treat values bundled in a mobile app as extractable and keep private secrets
 out of app code, Git and logs. Bungie access and content-use review is tracked in
 [#24](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/24).
+
+## Provisional read-only Manifest plan (owner approved December 15, 2026)
+
+This plan governs development while [Bungie access and content-use review (#24)](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/24) remains open. It supersedes conflicting import and image-persistence instructions for provisional work only. The complete offline MVP remains a target, not a claim of legal clearance or completion.
+
+- Keep two logical SQLite databases: app-owned `app-state.db` for settings, permitted search state and installation metadata; and the original Bungie Manifest file for game data. Staged and previous Manifest files may coexist temporarily for safe activation. Never migrate, index, write to, or persist transformed copies of the original game database under this plan. Verify read-only opening and unchanged contents on supported devices; fail closed if the required read-only behavior is unavailable. No persistence across app restarts is added to the existing search navigation requirement.
+- Use application-owned TypeScript models and narrow repository contracts with constructor injection into services. A Manifest repository queries the original file using bound values and maps external structures into validated in-memory models. Isolate mapping functions; do not force an Adapter class or add a DI framework. Retain architecture import boundaries. A synthetic repository may support unit tests; real SQLite fixture tests exercise the actual query implementation. Future normalized storage and alternative repository are deferred in [#145](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/145), subject to clearance and an approved migration plan.
+- Stage the archive, safely extract and validate the original SQLite database without changing its contents, and activate only after validation. Preserve the previous usable file and app-owned settings on error or interruption. Validate file/schema integrity and required definitions, and test weapon identity, socket compatibility, variants and catalysts independently. Do not infer compatibility from names.
+- Separate image retrieval from persistence through a shared service. Distinguish functional perk/frame icons, weapon thumbnails and decorative artwork. Use actual Bungie image URLs only when display/retrieval is permitted; until then use synthetic assets for development. Explicitly prevent persistent disk caching before storage permission, including platform/library caching; verify behavior, and disable real retrieval if this cannot be established. Functional missing icons use a readable name/accessibility label and inspection; decorative images may use placeholders. Remote icons are not guaranteed offline.
+- After permission, [#146](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/146) adds an inventory in app-owned SQLite and stores actual permitted image files inside the private persistent application filesystem, not SQLite BLOBs. Deduplicate source paths, prioritize perk and frame icons before weapon thumbnails and other permitted images, synchronize new/changed/missing files and clean obsolete files only after successful activation. Full-size screenshots remain outside MVP. Image metadata must not imply permission to persist other transformed game data.
+- Use synthetic fixtures for required CI and private local integration against the unmodified real Manifest only within the owner's limited interpretation recorded on #24. No keys, downloaded Manifest files, assets or derived dumps in Git, CI or uploaded artifacts. Benchmark actual search latency, memory and scrolling on a physical iPhone before optimizing; any temporary memory caching requires confirmation of permitted use and measured need. Do not change the original database to optimize it.
+
+Private metadata/download testing and synthetic work may continue within the previously authorized scope. Real read-only queries and image display remain conditional on permitted use; no expanded rights, persistent artwork, normalized persistence, public release or monetization are authorized. Keep the original requirements and public-release gate #77 open. See [MVP](MVP.md#4-scope-notes-and-implementation-decisions) and [testing](TESTING.md#provisional-manifest-testing).
 
 ## Application SQLite
 

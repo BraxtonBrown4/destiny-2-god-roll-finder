@@ -9,7 +9,7 @@
 | Backlog     | The issue is open and still needs triage, prioritization, or preparation.             |
 | Ready       | The issue is scoped, assigned, and its prerequisites are satisfied.                   |
 | In progress | Implementation has started in the issue's isolated branch and workspace.              |
-| In review   | A linked PR is available for review. Check its draft state and evidence on the PR.    |
+| In review   | A linked regular PR is available. Check scope, outstanding work and current evidence. |
 | Blocked     | A dependency or external decision prevents progress. Record the blocker on the issue. |
 | Done        | The issue is closed after its completion requirements have been verified.             |
 
