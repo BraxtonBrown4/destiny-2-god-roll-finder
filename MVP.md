@@ -140,18 +140,22 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - While the installed Manifest is known to be outdated, display a persistent, nonblocking warning near the bottom of the app across its main pages: “Your Manifest is out of date. Weapons, perks, and stats may be missing, outdated, or incorrect until you update.” Remove the warning after a successful update or confirmation that the installed version is current.
 - If a version check or update fails, preserve the last working database and offer **Retry** and **Skip** when usable local data exists. If no usable database exists, offer Retry only. When the version cannot be verified, indicate that game data may be outdated rather than claiming a newer version is confirmed. Keep the known-outdated warning if an update was already detected.
 - Provide a manual check/update option in Settings.
-- Synchronize artwork during initial installation and Manifest updates as described in section 2.7. Missing artwork alone must not invalidate otherwise usable game data.
+- After explicit permission for persistent image storage, synchronize artwork during initial installation and Manifest updates as described in section 2.7. Until then follow the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions). Missing artwork alone must not invalidate otherwise usable game data.
 
 ### 2.7 Image storage and synchronization
+
+**Provisional scope:** The persistent image requirements below remain the full MVP target, but implementation and completion are deferred until permission is obtained. Provisional work uses the shared image service with synthetic assets or permitted remote images without persistent caching. See the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions).
 
 - Download and retain weapon thumbnails, perk icons, weapon frame icons, element icons, origin trait icons, and exotic catalyst icons needed by Weapon Details in persistent local application storage.
 - Deduplicate artwork by its source image path; reuse existing local files across Manifest updates and download only new, missing, or changed images.
 - Remove artwork no longer referenced by the installed Manifest only after the new database has been successfully installed, so a failed or skipped update cannot remove artwork needed by the current database.
-- Display placeholder icons for missing or failed artwork downloads; allow retrying failed artwork downloads without invalidating otherwise usable game data.
+- Display readable names and accessible inspection for missing functional perk/frame icons and placeholders for missing decorative artwork; allow retrying failed artwork downloads when permitted without invalidating otherwise usable game data.
 - Do not download full-size weapon screenshots as part of the MVP.
 - Measure actual artwork storage requirements during development; no fixed storage target has been approved.
 
 ### 2.8 Settings and data management
+
+**Provisional scope:** The persistent-image storage measurement and missing-image download action are conditional on clearance. Other Settings requirements remain in scope. See the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions).
 
 - Display the installed Manifest version, update status (current, outdated, or unable to verify), and last successful update date.
 - Provide a manual Check for Updates action using the version-check and update flow in section 2.6.
@@ -176,11 +180,13 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 
 ### 2.10 Offline behavior
 
+**Provisional scope:** Full offline artwork remains a target, conditional on permission. Provisional offline testing covers local game data and readable functional-icon fallbacks; it does not satisfy the full offline artwork requirement. See the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions).
+
 - After successful initial game data installation, all core MVP features must work without internet access, including Weapon Search, God Roll Finder, autocomplete, Weapon Details (including exotic catalysts), perk inspection, and locally stored artwork.
 - Internet access is required only for network-dependent data operations: checking for updates, downloading or updating game data, repairing game data, and retrieving missing artwork.
 - If the current remote Manifest version cannot be verified, allow continued use of the last usable local database and display a warning that game data may be outdated; do not claim an update is available unless one has been confirmed. Retain any already-known outdated status until a successful update or verification resolves it.
 - If no usable local database exists, initial setup requires internet access and a successful game data installation. Follow the retry behavior in section 2.6.
-- Use placeholders for missing local artwork when offline; retry downloads when internet access is available. Network failure must not prevent use of otherwise valid local game data.
+- Use readable functional-icon name fallbacks and decorative placeholders when offline; retry permitted downloads when internet access is available. Network failure must not prevent use of otherwise valid local game data.
 
 ### 2.11 Data accuracy and validation
 
@@ -261,6 +267,8 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - Resources: [AdMob](https://admob.google.com/), [React Native Google Mobile Ads](https://docs.page/invertase/react-native-google-mobile-ads), [Apple privacy guidance](https://developer.apple.com/app-store/user-privacy-and-data-use/).
 
 ## 8. Definition of Done (approved)
+
+**Provisional scope:** The original completion criteria below are preserved. Provisional development and verification do not count as completion of permission-dependent persistent image requirements. See the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions).
 
 ### Functionality
 
