@@ -140,18 +140,22 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - While the installed Manifest is known to be outdated, display a persistent, nonblocking warning near the bottom of the app across its main pages: “Your Manifest is out of date. Weapons, perks, and stats may be missing, outdated, or incorrect until you update.” Remove the warning after a successful update or confirmation that the installed version is current.
 - If a version check or update fails, preserve the last working database and offer **Retry** and **Skip** when usable local data exists. If no usable database exists, offer Retry only. When the version cannot be verified, indicate that game data may be outdated rather than claiming a newer version is confirmed. Keep the known-outdated warning if an update was already detected.
 - Provide a manual check/update option in Settings.
-- Synchronize artwork during initial installation and Manifest updates as described in section 2.7. Missing artwork alone must not invalidate otherwise usable game data.
+- After explicit permission for persistent image storage, synchronize artwork during initial installation and Manifest updates as described in section 2.7. Until then follow the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions). Missing artwork alone must not invalidate otherwise usable game data.
 
 ### 2.7 Image storage and synchronization
+
+**Provisional scope:** The persistent image requirements below remain the full MVP target, but implementation and completion are deferred until permission is obtained. Provisional work uses the shared image service with synthetic assets or permitted remote images without persistent caching. See the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions).
 
 - Download and retain weapon thumbnails, perk icons, weapon frame icons, element icons, origin trait icons, and exotic catalyst icons needed by Weapon Details in persistent local application storage.
 - Deduplicate artwork by its source image path; reuse existing local files across Manifest updates and download only new, missing, or changed images.
 - Remove artwork no longer referenced by the installed Manifest only after the new database has been successfully installed, so a failed or skipped update cannot remove artwork needed by the current database.
-- Display placeholder icons for missing or failed artwork downloads; allow retrying failed artwork downloads without invalidating otherwise usable game data.
+- Display readable names and accessible inspection for missing functional perk/frame icons and placeholders for missing decorative artwork; allow retrying failed artwork downloads when permitted without invalidating otherwise usable game data.
 - Do not download full-size weapon screenshots as part of the MVP.
 - Measure actual artwork storage requirements during development; no fixed storage target has been approved.
 
 ### 2.8 Settings and data management
+
+**Provisional scope:** The persistent-image storage measurement and missing-image download action are conditional on clearance. Other Settings requirements remain in scope. See the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions).
 
 - Display the installed Manifest version, update status (current, outdated, or unable to verify), and last successful update date.
 - Provide a manual Check for Updates action using the version-check and update flow in section 2.6.
@@ -176,11 +180,13 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 
 ### 2.10 Offline behavior
 
+**Provisional scope:** Full offline artwork remains a target, conditional on permission. Provisional offline testing covers local game data and readable functional-icon fallbacks; it does not satisfy the full offline artwork requirement. See the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions).
+
 - After successful initial game data installation, all core MVP features must work without internet access, including Weapon Search, God Roll Finder, autocomplete, Weapon Details (including exotic catalysts), perk inspection, and locally stored artwork.
 - Internet access is required only for network-dependent data operations: checking for updates, downloading or updating game data, repairing game data, and retrieving missing artwork.
 - If the current remote Manifest version cannot be verified, allow continued use of the last usable local database and display a warning that game data may be outdated; do not claim an update is available unless one has been confirmed. Retain any already-known outdated status until a successful update or verification resolves it.
 - If no usable local database exists, initial setup requires internet access and a successful game data installation. Follow the retry behavior in section 2.6.
-- Use placeholders for missing local artwork when offline; retry downloads when internet access is available. Network failure must not prevent use of otherwise valid local game data.
+- Use readable functional-icon name fallbacks and decorative placeholders when offline; retry permitted downloads when internet access is available. Network failure must not prevent use of otherwise valid local game data.
 
 ### 2.11 Data accuracy and validation
 
@@ -190,7 +196,7 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - Accurately represent the installed Manifest's weapon stats and perk descriptions, including variant-specific descriptions. Correctly associate exotic catalysts with their respective weapons.
 - Validate newly processed game data before activating it or recording the new Manifest version. Preserve the last usable database if validation fails.
 - Display N/A or an equivalent unavailable indicator for missing applicable information rather than inventing values; omit nonapplicable stats as specified in section 2.3.
-- Maintain automated regression tests using verified examples of weapon versions, valid and invalid perk combinations, perk columns, enhanced variants, exotic exclusions/catalyst associations, and database validation. Record the fixture Manifest version where relevant so game changes can be distinguished from processing regressions.
+- Maintain automated regression tests using synthetic deterministic examples of weapon versions, valid and invalid perk combinations, perk columns, enhanced variants, exotic exclusions/catalyst associations, and database validation. Separately verify against the real unmodified Manifest in private local integration where permitted; record its version and sanitized findings without committing or uploading actual content.
 
 ## 3. Stretch goals (outside MVP)
 
@@ -227,7 +233,9 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - **Approved technical amendment (December 8, 2026):** React Native with Expo and Expo Router, using TypeScript rather than JavaScript for application source. Start from Expo’s `blank-typescript` template, configure strict TypeScript checking, use `.ts`/`.tsx` and require `npm run typecheck` (`tsc --noEmit`) in CI. Validate external Manifest/API data at runtime. No product scope or cost change. See `CODING_STANDARDS.md` v1.2.
 
 - Previously discussed features are not automatically carried into the new MVP. A general rarity filter and Include Exotics toggle are excluded. Exotic weapons are always excluded from God Roll Finder but supported in Weapon Search and Weapon Details, including catalysts. Offline support is confirmed in section 2.10; favorites remain a stretch goal. Launch-time Manifest version checking and user-approved updates are confirmed in section 2.6; persistent artwork storage and synchronization are confirmed in section 2.7; Settings and data management are confirmed in section 2.8.
-- Detailed game data import and artwork storage implementation will be determined during development.
+- **Approved provisional implementation amendment (December 15, 2026):** Develop against two separate logical SQLite databases, app-owned state and the original unmodified read-only Bungie Manifest. Use repository contracts, isolated in-memory mapping and constructor injection. Stage and validate the original database before activation. Keep normalization and persistent image storage deferred pending explicit clearance; preserve those requirements in issues #145 and #146 and existing synchronization/cleanup tickets. Use synthetic fixtures in required CI and permitted private real-Manifest integration and physical-device benchmarks. See the [provisional architecture](ARCHITECTURE.md#provisional-read-only-manifest-plan-owner-approved-december-15-2026).
+- For provisional development, section 2.7 persistent downloads, synchronization and offline artwork, and the associated Settings/retry and Definition of Done criteria, remain conditional and must not be implemented or marked complete before permission. The shared remote image service is permitted for real assets only to the extent authorized, with no persistent cache; otherwise use synthetic assets. Prioritize actual perk/frame icons for identification; use accessible perk/frame names and inspection when unavailable, and placeholders for decorative artwork. Core offline data queries remain a goal; missing offline icons are an explicit interim limitation, not full offline MVP completion. No new requirement to persist search state across restarts.
+- After clearance, actual image files belong in the private persistent app filesystem, and their local references and synchronization status in app-owned SQLite. Download perk/frame icons first, then thumbnails and other permitted images; deduplicate by source path. Keep image synchronization independent of Manifest usability. No full-size screenshots or new paid services are authorized.
 - **Recommendation #18 — UI design note:** Prefer collapsible God Roll Finder filter menus to conserve screen space, with compact icons or labels showing the number of selected options in each filter group (e.g., 2 elements, 3 weapon types). Collapsing menus should preserve selections and not execute a search. Final layout, iconography, default expansion state, and placement of the selection summaries are deferred to the relevant feature implementation; this is not a strict MVP acceptance criterion.
 - Slot names use standard Destiny terminology to distinguish equipment slots from ammo types.
 - The two perk inputs are interpreted as the first and second trait columns, rather than barrel and magazine columns. This mapping should be confirmed against the data model during implementation.
@@ -259,6 +267,8 @@ Example: select Attrition Orbs or Demolitionist in the first trait column, and F
 - Resources: [AdMob](https://admob.google.com/), [React Native Google Mobile Ads](https://docs.page/invertase/react-native-google-mobile-ads), [Apple privacy guidance](https://developer.apple.com/app-store/user-privacy-and-data-use/).
 
 ## 8. Definition of Done (approved)
+
+**Provisional scope:** The original completion criteria below are preserved. Provisional development and verification do not count as completion of permission-dependent persistent image requirements. See the [provisional implementation amendment](#4-scope-notes-and-implementation-decisions).
 
 ### Functionality
 
@@ -316,7 +326,7 @@ Use GitHub Issues, GitHub Projects, pull requests (PRs) and GitHub Actions. Thes
 
 ### 9.3 Required CI and branch protection
 
-- Run GitHub Actions on every PR into `main` and on new commits. Use deterministic test fixtures, including known Manifest versions; avoid live Bungie API availability as a dependency of required CI tests.
+- Run GitHub Actions on every PR into `main` and on new commits. Use synthetic deterministic test fixtures with explicit fixture versions; no live Bungie API, actual Manifest, downloaded assets or credentials in required CI. Private real-Manifest verification records the actual Manifest version separately.
 - Required merge gates: branch and commit checks, dependency audits, secret scanning, the separate SonarQube quality gate, strict TypeScript checking, linting, and all established automated test suites (unit, component and database integration; add further suites as they are adopted). Use stable check names, fail on errors, and do not treat skipped or missing required suites as passing. Add an aggregate gate if needed to enforce this consistently.
 - Use a GitHub branch ruleset or branch protection rule for `main`: require PRs, require successful status checks, require the branch to be current with `main`, prohibit force pushes and direct pushes, and avoid administrator bypasses for normal development. Guard changes to CI/validation logic against weakening the checks. If another reviewer is available, require independent review and dismiss stale approvals; do not configure a mandatory independent approval that would deadlock a solo developer.
 - Close tickets only when their final linked PR merges and all acceptance criteria are verified. Keep GitHub Projects synchronized with issue/PR status where supported. Require manual evidence or review of device-specific criteria that CI cannot establish.

@@ -64,6 +64,12 @@ coverage and writes `coverage/coverage-summary.json` and `coverage/lcov.info`. T
 new-code coverage target and exclusions are tracked in
 [#17](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/17).
 
+## Provisional Manifest testing
+
+Required automated CI uses synthetic deterministic fixtures and actual SQLite query integration where applicable. Include distinct hashes with duplicate names, socket-specific compatible/incompatible perk combinations, normal/enhanced relationships, exotic catalysts, unknown values, malformed databases, update recovery and missing images. Synthetic fixtures must not copy actual game content. Keep fake image sources and network failures controllable; test no persistent cache and verify actual device cache behavior before enabling permitted remote retrieval.
+
+Private local integration against the original unmodified Manifest, only within the permitted scope tracked in #24, checks schema assumptions, real weapon/trait accuracy and read-only enforcement. Record the Manifest version and sanitized pass/fail evidence; never upload real files, keys, images or derived datasets. On physical iPhone measure representative name and multi-perk filter queries, scrolling and memory before optimizing. Preserve the original file and test activation failure/restart with synthetic databases. Verify offline text/data behavior and labeled functional-icon fallbacks now; full offline artwork and persistent storage evidence remain deferred pending clearance. Do not claim full MVP completion from provisional tests.
+
 ## iPhone and iPad compatibility
 
 For [#18](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/18), the minimum
