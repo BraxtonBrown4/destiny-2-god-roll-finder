@@ -44,9 +44,9 @@ Jobs run concurrently as hosted capacity allows. Each device runs all three flow
 
 - [Home](../tests/e2e/home.e2e.yaml) checks the title after clean launch and restart.
 - [UI](../tests/e2e/ui.e2e.yaml) uses a [test-only Expo screen](../tests/native/NativeUiSmoke.tsx)
-  in a separate disposable bundle. Review controls-and-error and empty screenshots in each
+  in a separate disposable bundle. Review dark and light controls-and-error and empty screenshots in each
   native artifact for safe margins, wrapping, readable contrast and tablet column width.
-  Loading stays visible as an independent sample while Retry changes error to empty.
+  Only the fixture offers a light preview after the first Retry. Loading stays visible as an independent sample while Retry changes error to empty.
 - [Persistence](../tests/e2e/persistence.e2e.yaml) requires a missing table before seeding,
   checks transaction and file creation, then verifies the committed row, absent rollback
   row and exact bytes after a process restart without clearing data.

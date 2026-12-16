@@ -5,8 +5,17 @@ appId: ${APP_ID}
 - assertVisible: 'Clear name'
 - assertVisible: 'Loading items'
 - assertVisible: 'Error: Unable to connect\.'
-- takeScreenshot: controls-and-error
+- takeScreenshot: dark-controls-and-error
 - tapOn: 'Retry'
 - assertVisible: 'No items found'
 - assertNotVisible: 'Retry'
-- takeScreenshot: empty
+- takeScreenshot: dark-empty
+- tapOn: 'Preview light palette'
+- assertVisible: 'Clear name'
+- assertVisible: 'Loading items'
+- assertVisible: 'Error: Unable to connect\.'
+- takeScreenshot: light-controls-and-error
+- tapOn: 'Retry'
+- assertVisible: 'No items found'
+- assertNotVisible: 'Retry'
+- takeScreenshot: light-empty
