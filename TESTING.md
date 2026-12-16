@@ -217,7 +217,7 @@ blocks merging. Check `gh pr checks <number> --required` and
 Open regular PRs; the absence of draft status does not establish review or merge eligibility.
 A conflict-free diff alone does not establish eligibility.
 
-The Maestro aggregate covers Home and native persistence on iPhone 17e, iPhone 17 Pro Max
+The Maestro aggregate covers Home, shared UI and native persistence on iPhone 17e, iPhone 17 Pro Max
 and iPad Pro 13-inch (M5). The selector in #128 permits two skip cases for the build
 and simulator jobs. Every changed path must belong to a single category, either
 recognized documentation or explicitly listed developer ticket helpers and documentation

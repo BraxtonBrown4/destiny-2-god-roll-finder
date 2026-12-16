@@ -1,0 +1,21 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Clear name'
+- assertVisible: 'Loading items'
+- assertVisible: 'Error: Unable to connect\.'
+- takeScreenshot: dark-controls-and-error
+- tapOn: 'Retry'
+- assertVisible: 'No items found'
+- assertNotVisible: 'Retry'
+- takeScreenshot: dark-empty
+- tapOn: 'Preview light palette'
+- assertVisible: 'Clear name'
+- assertVisible: 'Loading items'
+- assertVisible: 'Error: Unable to connect\.'
+- takeScreenshot: light-controls-and-error
+- tapOn: 'Retry'
+- assertVisible: 'No items found'
+- assertNotVisible: 'Retry'
+- takeScreenshot: light-empty

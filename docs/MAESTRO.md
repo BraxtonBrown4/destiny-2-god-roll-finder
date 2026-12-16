@@ -33,16 +33,20 @@ The exact native cache key includes toolchain versions and tracked file hashes e
 TypeScript under src, Markdown under docs and YAML flows under tests/e2e.
 The cached Release simulator app excludes the main bundle and bundled asset directory.
 On every run, Expo generates fresh Home and fixture bundles and assets, then the runner
-signs each copy locally. A run-specific archive carries both apps and the tested revision.
+signs each copy locally. A run-specific archive carries all three apps and the tested revision.
 Every simulator checks the revision before installation. No signing credentials are used.
 
 ## Device evidence
 
 One build feeds independent iPhone 17e, iPhone 17 Pro Max and iPad Pro 13-inch (M5)
 jobs. Each uses checksum-verified Maestro 2.13.0 with a six-minute driver startup limit.
-Jobs run concurrently as hosted capacity allows. Each device runs both flows.
+Jobs run concurrently as hosted capacity allows. Each device runs all three flows.
 
 - [Home](../tests/e2e/home.e2e.yaml) checks the title after clean launch and restart.
+- [UI](../tests/e2e/ui.e2e.yaml) uses a [test-only Expo screen](../tests/native/NativeUiSmoke.tsx)
+  in a separate disposable bundle. Review dark and light controls-and-error and empty screenshots in each
+  native artifact for safe margins, wrapping, readable contrast and tablet column width.
+  Only the fixture offers a light preview after the first Retry. Loading stays visible as an independent sample while Retry changes error to empty.
 - [Persistence](../tests/e2e/persistence.e2e.yaml) requires a missing table before seeding,
   checks transaction and file creation, then verifies the committed row, absent rollback
   row and exact bytes after a process restart without clearing data.
