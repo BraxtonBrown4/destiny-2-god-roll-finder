@@ -1,0 +1,12 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Clear name'
+- assertVisible: 'Loading items'
+- assertVisible: 'Error: Unable to connect\.'
+- takeScreenshot: controls-and-error
+- tapOn: 'Retry'
+- assertVisible: 'No items found'
+- assertNotVisible: 'Retry'
+- takeScreenshot: empty
