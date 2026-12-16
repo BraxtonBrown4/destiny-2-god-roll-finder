@@ -214,6 +214,7 @@ GitHub Actions checks on a branch current with `main`. Linux validation includes
 Doctor and branch and commit checks. A missing, pending or failed required result
 blocks merging. Check `gh pr checks <number> --required` and
 `gh pr view <number> --json isDraft,headRefOid,mergeStateStatus`.
+Open regular PRs; the absence of draft status does not establish review or merge eligibility.
 A conflict-free diff alone does not establish eligibility.
 
 The Maestro aggregate covers Home and native persistence on iPhone 17e, iPhone 17 Pro Max
