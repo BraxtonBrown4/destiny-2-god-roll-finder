@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { COLORS } from './colors';
+import { useTheme } from './theme';
 
 interface ActionButtonProps {
   label: string;
@@ -8,6 +8,7 @@ interface ActionButtonProps {
 }
 
 export function ActionButton({ label, onPress, disabled = false }: ActionButtonProps) {
+  const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -16,23 +17,20 @@ export function ActionButton({ label, onPress, disabled = false }: ActionButtonP
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
+        { backgroundColor: pressed ? theme.pressed : theme.action },
+        disabled && { backgroundColor: theme.disabled },
       ]}
     >
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, { color: theme.onAction }]}>{label}</Text>
     </Pressable>
   );
 }
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: COLORS.action,
     minHeight: 48,
     justifyContent: 'center',
     padding: 12,
     borderRadius: 10,
   },
-  pressed: { backgroundColor: COLORS.pressed },
-  disabled: { backgroundColor: COLORS.disabled },
-  label: { color: COLORS.onAction, fontSize: 17, fontWeight: '600', textAlign: 'center' },
+  label: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
 });

@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { COLORS } from './colors';
+import { useTheme } from './theme';
 
 interface TextFieldProps {
   label: string;
@@ -8,28 +8,29 @@ interface TextFieldProps {
 }
 
 export function TextField({ label, value, onChangeText }: TextFieldProps) {
+  const theme = useTheme();
   return (
     <View style={styles.group}>
-      <Text accessible={false} style={styles.label}>
+      <Text accessible={false} style={[styles.label, { color: theme.text }]}>
         {label}
       </Text>
       <TextInput
         accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
-        style={styles.field}
+        keyboardAppearance={theme.appearance}
+        selectionColor={theme.action}
+        style={[styles.field, { color: theme.text, borderColor: theme.border }]}
       />
     </View>
   );
 }
 const styles = StyleSheet.create({
   group: { gap: 6 },
-  label: { color: COLORS.text, fontSize: 16, fontWeight: '600' },
+  label: { fontSize: 16, fontWeight: '600' },
   field: {
-    color: COLORS.text,
     fontSize: 17,
     borderWidth: 1,
-    borderColor: COLORS.disabled,
     borderRadius: 10,
     minHeight: 48,
     padding: 12,
