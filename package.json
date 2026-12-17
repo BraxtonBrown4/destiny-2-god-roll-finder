@@ -19,7 +19,7 @@
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@jest/globals": "30.5.2",
-    "@react-native/jest-preset": "0.88.2",
+    "@react-native/jest-preset": "0.89.0",
     "@testing-library/react-native": "14.1.1",
     "@types/react": "~19.3.0",
     "eslint": "9.39.5",
