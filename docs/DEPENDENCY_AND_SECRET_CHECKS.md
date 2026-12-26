@@ -92,6 +92,18 @@ upstream release resolves to patched versions without it. Verify the resolved pa
 both audits, the affected parent compatibility checks from PR #94, and Jest coverage. The
 production npm audit can include Jest through Expo Router's optional peer dependency chain.
 
+## Active parse5 override
+
+`jest-expo` installs `jest-environment-jsdom`, whose `jsdom@26.1.0` and `@types/jsdom@21.1.7` resolve
+`parse5` 7.3.0. [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84) affects
+`parse5` 7.0.0 through 8.1.0, and `npm audit fix` finds no compatible release. The scoped overrides
+select `parse5@8.1.1` for both packages. The affected packages are development tooling, and the
+configured Jest preset does not use the jsdom environment.
+
+The override crosses a major version. Remove it when `jest-expo` resolves a patched `parse5` without
+it. Verify with `npm ls parse5 --all` and both audits. See
+[#165](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/165).
+
 Release verification remains in [#75](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/75).
 Before release, repeat the audits and upstream checks and export target production bundles with
 source maps to verify Fingerprint/minimatch exposure. Verify applicable native smoke cases there.

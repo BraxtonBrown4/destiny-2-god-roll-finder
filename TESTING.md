@@ -1,7 +1,7 @@
 # Testing
 
 Use Node.js 24.23.0 from [.nvmrc](.nvmrc) and its bundled npm 11.21.3. The lockfile resolves Expo
-58.1.3, React Native 0.88.2, TypeScript 6.0.3, Jest 30.5.2, jest-expo 58.0.16 and React Native
+58.1.5, React Native 0.88.2, TypeScript 6.0.3, Jest 30.5.2, jest-expo 58.0.18 and React Native
 Testing Library 14.1.1.
 
 ## Local checks
