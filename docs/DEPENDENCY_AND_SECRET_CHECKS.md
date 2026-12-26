@@ -104,6 +104,16 @@ The override crosses a major version. Remove it when `jest-expo` resolves a patc
 it. Verify with `npm ls parse5 --all` and both audits. See
 [#165](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/165).
 
+## Native libraries held in the lockfile
+
+`react-native-reanimated` 4.8.1, `react-native-worklets` 0.14.1 and `react-native-gesture-handler`
+3.5.1 are optional peers of Expo Router and `expo-modules-core`, and they are compiled into the iOS
+app. A lockfile refresh can move them. Worklets 0.15.0 failed the Release build with
+`expo-modules-core` 58.2.4 because the `ExpoModulesWorkletsAdapter` pod does not define
+`WORKLETS_STABLE_API_TARGET`. After any lockfile refresh, check them with
+`npm ls react-native-reanimated react-native-worklets react-native-gesture-handler` and require
+native smoke before merging. See [#165](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/165).
+
 Release verification remains in [#75](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/75).
 Before release, repeat the audits and upstream checks and export target production bundles with
 source maps to verify Fingerprint/minimatch exposure. Verify applicable native smoke cases there.
