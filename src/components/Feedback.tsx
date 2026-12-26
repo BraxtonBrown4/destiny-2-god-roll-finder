@@ -1,6 +1,6 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from './ActionButton';
-import { useTheme } from './theme';
+import { useTheme } from '../theme/theme';
 
 type FeedbackProps = { message: string } & (
   { kind: 'loading' } | { kind: 'empty' } | { kind: 'error'; onRetry?: () => void }

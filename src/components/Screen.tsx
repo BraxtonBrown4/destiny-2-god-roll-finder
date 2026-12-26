@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useTheme } from './theme';
+import { useTheme } from '../theme/theme';
 
 /** Scrollable page for short content and forms. Lists should own their scroll container. */
 export function Screen({ children }: { children: ReactNode }) {

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { useTheme } from './theme';
+import { useTheme } from '../theme/theme';
 
 interface ActionButtonProps {
   label: string;

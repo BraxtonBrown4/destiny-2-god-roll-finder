@@ -1,6 +1,6 @@
 import { StyleSheet, Text } from 'react-native';
 
-import { useTheme } from '../components/theme';
+import { useTheme } from '../theme/theme';
 import { Screen } from '../components/Screen';
 
 export default function HomeScreen() {

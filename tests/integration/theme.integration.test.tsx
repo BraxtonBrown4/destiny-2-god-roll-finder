@@ -5,7 +5,7 @@ import { ActionButton } from '../../src/components/ActionButton';
 import { Feedback } from '../../src/components/Feedback';
 import { Screen } from '../../src/components/Screen';
 import { TextField } from '../../src/components/TextField';
-import { DARK_THEME, LIGHT_THEME, ThemeProvider, type Theme } from '../../src/components/theme';
+import { DARK_THEME, LIGHT_THEME, ThemeProvider, type Theme } from '../../src/theme/theme';
 
 function expectTheme(theme: Theme) {
   expect(screen.getByLabelText('Name')).toHaveStyle({

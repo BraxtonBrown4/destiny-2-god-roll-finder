@@ -4,7 +4,7 @@ import { ActionButton } from '../../src/components/ActionButton';
 import { Feedback } from '../../src/components/Feedback';
 import { Screen } from '../../src/components/Screen';
 import { TextField } from '../../src/components/TextField';
-import { DARK_THEME, LIGHT_THEME, ThemeProvider } from '../../src/components/theme';
+import { DARK_THEME, LIGHT_THEME, ThemeProvider } from '../../src/theme/theme';
 
 export default function NativeUiSmoke() {
   const [name, setName] = useState('');

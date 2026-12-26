@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { useTheme } from './theme';
+import { useTheme } from '../theme/theme';
 
 interface TextFieldProps {
   label: string;
