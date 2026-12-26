@@ -30,8 +30,35 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# Private environment files. Only the placeholder template is tracked.
+.env
+.env.*
+.envrc
+!.env.example
+
+# Private local data. See docs/PRIVATE_DATA.md before adding any exception.
+/private-data/
+
+# Downloaded Bungie Manifest archives and databases
+*.content
+*.content.zip
+*.content-wal
+*.content-shm
+*.content-journal
+
+# Local SQLite databases and sidecars
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
 
 # typescript
 *.tsbuildinfo

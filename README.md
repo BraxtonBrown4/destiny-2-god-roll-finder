@@ -194,6 +194,7 @@ cancellations. A PR alone cannot activate this listener.
 - [Coding Standards](./CODING_STANDARDS.md)
 - [Architecture](./ARCHITECTURE.md)
 - [Testing Guide](./TESTING.md)
+- [Private local data](./docs/PRIVATE_DATA.md)
 - [Changelog](./CHANGELOG.md)
 
 ## Project Status
