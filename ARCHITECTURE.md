@@ -32,7 +32,8 @@ Application behavior follows the [object-oriented design standard](CODING_STANDA
 The scaffold runs without environment variables. The [.env.example](.env.example) marks the planned
 Bungie key as an empty placeholder. Use an ignored `.env.local` for local configuration when the
 integration exists. Treat values bundled in a mobile app as extractable and keep private secrets
-out of app code, Git and logs. Bungie access and content-use review is tracked in
+out of app code, Git and logs. Follow [Private local data](docs/PRIVATE_DATA.md) for environment
+files, downloaded Manifests and local databases. Bungie access and content-use review is tracked in
 [#24](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/24).
 
 ## Provisional read-only Manifest plan (owner approved December 15, 2026)

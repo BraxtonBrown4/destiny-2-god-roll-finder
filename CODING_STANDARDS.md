@@ -1,6 +1,6 @@
 # Destiny 2 God Roll Finder — Coding Standards
 
-**Status:** Finalized v1.2 — All eight standards approved, including automated enforcement and quality gates. Separate ADRs are not required. Exact support matrix, runner availability, tool configuration and coverage measurement will be validated during bootstrap. Developer-only debugging logs are approved; detailed diagnostic UI and retention defaults remain to be determined. Repository bootstrap is in progress: the Expo/TypeScript/Router scaffold has passed an initial iPhone smoke launch and type checking; full CI configuration and enforcement remain pending. Product scope remains governed by `MVP.md` v1.14. TypeScript adoption approved December 8, 2026.
+**Status:** Finalized v1.2 — All eight standards approved, including automated enforcement and quality gates. Separate ADRs are not required. Exact support matrix, runner availability, tool configuration and coverage measurement will be validated during bootstrap. Developer-only debugging logs are approved; detailed diagnostic UI remains to be determined. Repository bootstrap is in progress: the Expo/TypeScript/Router scaffold has passed an initial iPhone smoke launch and type checking; full CI configuration and enforcement remain pending. Product scope remains governed by `MVP.md` v1.14. TypeScript adoption approved December 8, 2026.
 
 **Approved overarching policy:** Every objectively enforceable engineering standard must have a free automated check wherever practical, run in GitHub Actions and required for merging where repository plan supports it. Rules that cannot reliably be automated require documented review or manual verification. Exceptions must be narrow, justified and reviewed; CI enforcement and its passing/failing cases must be verified during bootstrap. All eight standards are approved; implementation and verification are pending repository bootstrap.
 
@@ -79,15 +79,16 @@ An isolated npm dry run with strict peer checks rejected `eslint@10.16.0` with `
 
 Upgrade when Expo publishes a preset for the project's SDK that resolves ESLint 10-compatible releases of both plugins or adopts compatible replacements. Verify the new combination on the pinned Node version with a clean `npm ci --strict-peer-deps`, the scaffold lint, lint fixtures, type checking, Expo's dependency check, and `npm audit`. If support first ships in a later SDK, handle the SDK upgrade separately. Keep strict peer resolution enabled during compatibility verification.
 
-### Developer-only diagnostic logging (approved policy; exact viewer and retention pending)
+### Developer-only diagnostic logging (approved policy; viewer pending)
 
 - Use a shared application logger rather than direct `console.*` calls in feature code. Record useful diagnostics for Manifest version checks, downloads, processing and validation, image synchronization, database queries/search timing and errors. Prefer structured events with timestamps, severity and operation context.
 - Detailed logs must only be visible in developer mode; ordinary users receive actionable, nontechnical error messages. Proposed default: an opt-in Developer Mode setting available only in development builds, off by default, with a local log viewer and Clear Logs action. No remote telemetry, paid logging service, or production diagnostics UI is required for MVP. Review any future release-build diagnostic access separately.
 - Never record API keys, authorization headers, tokens, credentials, or unnecessary personal information. Sanitize error details and do not log raw API payloads or full SQL parameters. Log failures with sufficient safe context to diagnose them.
-- Proposed free implementation: a small TypeScript logger with a bounded in-memory buffer, severity levels (`debug`, `info`, `warn`, `error`), and development-only viewer. Persistent/exportable logs are optional future work; choose a buffer limit and exact UI during implementation.
+- Inject one [DeveloperLogger](src/utils/logger.ts) into participating services. Call `setDeveloperMode(true)` only on opt-in. Release builds ignore opt-in. Disabling clears the buffer. Use `snapshot()` for local inspection and `clear()` to discard retained events. Do not persist or export snapshots.
+- Keep the latest 100 events per instance in memory. This retains recent operation history across retries while bounding memory even during repeated failures. Each event contains a UTC timestamp, severity (`debug`, `info`, `warn`, `error`), an approved operation and an optional failure category. Pass a category such as `timeout` when known. Unexpected errors become `unknown` without inspecting messages or properties. Invalid operations and severities are dropped. Review additions to these allowlists for privacy.
 - Enforce no direct console calls through ESLint, with narrowly scoped exceptions for the logger and required tooling. Test developer-mode gating, redaction, buffer bounds (if used), and error reporting; verify the normal UI does not expose technical logs. CI must pass these checks.
 
-The console rule permits calls in two exact paths, `src/utils/logger.ts` for the shared application logger and `scripts/verify-eslint.cjs` for terminal test output. The logger implementation and developer-mode behavior remain future work.
+The console rule permits calls in two exact paths, `src/utils/logger.ts` for the shared application logger and `scripts/verify-eslint.cjs` for terminal test output. The logger does not write to the console. Viewer and feature integration remain future work.
 
 ## 3. Source organization and architecture (approved)
 
@@ -247,7 +248,7 @@ Validation scripts include `npm run typecheck`, `npm run lint`, `npm run format:
 ## 8. Implementation decisions remaining after standards approval
 
 - Exact minimum OS versions, orientations and device/OS test matrix; UI/E2E runner and merge-check implementation (testing policy approved).
-- Detailed developer-mode UI, logging retention/buffer limits, and any future release-build diagnostics access.
+- Detailed developer-mode UI and any future release-build diagnostics access.
 - Quality gate measurement/exclusions, exact tool configurations and test split (thresholds approved in section 11).
 - Runner quotas, branch protection implementation and any free-tier constraints.
 
