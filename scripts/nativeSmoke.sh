@@ -67,8 +67,9 @@ build() (
   fi
   [[ -d "$shell" && ! -e "$shell/main.jsbundle" ]]
   entry=$(node -e 'require("expo/scripts/resolveAppEntry")' "$src" ios absolute)
-  for suite in home persistence; do
+  for suite in home persistence ui; do
     if [[ "$suite" == persistence ]]; then cp "$fixture" src/app/index.tsx; fi
+    if [[ "$suite" == ui ]]; then cp tests/native/NativeUiSmoke.tsx src/app/index.tsx; fi
     app="$payload/$suite.app"
     ditto "$shell" "$app"
     node_modules/.bin/expo export:embed --platform ios --entry-file "$entry" --dev false \
@@ -112,7 +113,7 @@ for model in "${models[@]}"; do
   xcrun simctl boot "$device"
   open -a Simulator --args -CurrentDeviceUDID "$device"
   xcrun simctl bootstatus "$device" -b
-  for suite in home persistence; do
+  for suite in home persistence ui; do
     xcrun simctl install "$device" "$payload/$suite.app"
     report="$out/$suite-$model"
     mkdir "$report"
