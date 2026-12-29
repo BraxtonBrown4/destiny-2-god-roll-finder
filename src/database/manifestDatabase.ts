@@ -32,8 +32,8 @@ export interface ManifestReader {
 // incomplete escape as literal text.
 const PLAIN_FILE_URI = /^file:\/\/\/(?:[^%?#\0]|%(?!00)[\dA-Fa-f]{2})+$/;
 
-// Expo compiles only the first statement. Requiring a query keeps callers from attaching another
-// file, detaching this one or changing connection settings.
+// Expo compiles only the first statement. Requiring a query catches accidental attach, detach and
+// settings changes. It is not a security boundary: mode=ro is what protects the file.
 const QUERY_START = /^\s*(?:SELECT|WITH)\b/i;
 
 const READ_ONLY_MESSAGE = 'attempt to write a readonly database';

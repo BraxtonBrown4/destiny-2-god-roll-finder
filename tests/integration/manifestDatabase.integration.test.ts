@@ -159,7 +159,7 @@ describe('read-only Manifest database', () => {
     },
   );
 
-  it('accepts only queries, so callers cannot replace or reconfigure the attachment', async () => {
+  it('accepts only statements that start as queries', async () => {
     const before = snapshot();
     const manifest = await ManifestDatabase.open(manifestUri);
     for (const sql of [
@@ -168,6 +168,7 @@ describe('read-only Manifest database', () => {
       'DETACH DATABASE manifest',
       'PRAGMA query_only = OFF',
       'PRAGMA manifest.journal_mode = WAL',
+      'EXPLAIN SELECT 1',
       '/* comment */ DETACH DATABASE manifest',
       'WITH ids AS (SELECT 1 AS id) DELETE FROM manifest."Fixture""Items"',
       'WITH ids AS (SELECT 1 AS id) INSERT INTO temp.other SELECT id FROM ids',

@@ -92,6 +92,9 @@ does. Without it, opening fails. iOS behavior is unproven until the
 database before replacing or deleting the file, and use a new filename for each Manifest version.
 `close` waits for active reads. If it rejects, the file can still be open, so retry it first.
 
+Only UTF-8 databases can be attached. Confirm the real Manifest's encoding before its first permitted
+use.
+
 ## Bootstrap decisions
 
 Use free local tooling and standard GitHub-hosted CI for this public repository. The target is zero
