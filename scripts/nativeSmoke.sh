@@ -1,6 +1,7 @@
 #!/bin/bash
 # Export committed inputs only. Each runner owns just its disposable simulator.
 set -euo pipefail
+# macOS Bash 3.2 does not stop on a failed [[ ]] check, so each one exits explicitly.
 export CI=1 EXPO_NO_TELEMETRY=1 MAESTRO_CLI_NO_ANALYTICS=1
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
 root=$(git rev-parse --show-toplevel)
@@ -47,7 +48,7 @@ uname -sm
 revision=$(git rev-parse HEAD)
 echo "$revision"
 [[ $(uname -s) == Darwin ]] || { echo 'Requires macOS with Xcode'; exit 1; }
-[[ $(node -v) == "v$(cat .nvmrc)" && $(npm -v) == 11.21.3 ]]
+[[ $(node -v) == "v$(cat .nvmrc)" && $(npm -v) == 11.21.3 ]] || { echo 'Node or npm does not match the pinned version' >&2; exit 1; }
 xcodebuild -version
 id=dev.godrollfinder.persistencesmoke
 payload="$work/payload"
@@ -70,13 +71,13 @@ build() (
   else
     node_modules/.bin/expo run:ios --configuration Release --no-bundler --device generic --output "$work/build"
     apps=("$work"/build/*.app)
-    [[ ${#apps[@]} == 1 && -d "${apps[0]}" ]]
+    [[ ${#apps[@]} == 1 && -d "${apps[0]}" ]] || { echo 'Expected exactly one built app' >&2; exit 1; }
     mv "${apps[0]}" "$shell"
     rm -f "$shell/main.jsbundle"
     rm -rf "$shell/assets"
     tar -czf "$cache" -C "$work" shell.app
   fi
-  [[ -d "$shell" && ! -e "$shell/main.jsbundle" ]]
+  [[ -d "$shell" && ! -e "$shell/main.jsbundle" ]] || { echo 'Native shell is missing or already has a bundle' >&2; exit 1; }
   entry=$(node -e 'require("expo/scripts/resolveAppEntry")' "$src" ios absolute)
   for suite in home persistence ui; do
     if [[ "$suite" == persistence ]]; then cp "$fixture" src/app/index.tsx; fi
@@ -85,7 +86,7 @@ build() (
     ditto "$shell" "$app"
     node_modules/.bin/expo export:embed --platform ios --entry-file "$entry" --dev false \
       --reset-cache --bytecode --bundle-output "$app/main.jsbundle" --assets-dest "$app"
-    [[ -s "$app/main.jsbundle" ]]
+    [[ -s "$app/main.jsbundle" ]] || { echo 'App bundle is missing' >&2; exit 1; }
     codesign --force --sign - "$app"
   done
   if cmp -s "$payload/home.app/main.jsbundle" "$payload/persistence.app/main.jsbundle"; then
@@ -102,7 +103,7 @@ case "$mode" in
   test) tar -xzf "$archive" -C "$payload"; models=("$2") ;;
   *) exit 2 ;;
 esac
-[[ $(cat "$payload/revision") == "$revision" ]]
+[[ $(cat "$payload/revision") == "$revision" ]] || { echo 'App archive does not match the tested revision' >&2; exit 1; }
 java -version
 xcrun simctl list runtimes available
 runtime=$(xcrun simctl list runtimes -j | node -e '
