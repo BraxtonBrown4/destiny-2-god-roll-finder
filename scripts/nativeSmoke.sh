@@ -11,19 +11,30 @@ out=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/native-evidence.XXXXXXXX")
 echo "Evidence: $out"
 if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo "evidence=$out" >> "$GITHUB_OUTPUT"; fi
 device=
+worker=
+complete=
+device_seconds=1800
+# macOS has no timeout command. A stuck simulator must not block its own cleanup.
+bounded() { perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!"' "$@"; }
 release_device() {
   if [[ -n "$device" ]]; then
-    xcrun simctl shutdown "$device" || true
-    xcrun simctl delete "$device"
+    bounded 60 xcrun simctl shutdown "$device" || true
+    bounded 60 xcrun simctl delete "$device"
     device=
   fi
 }
 finish() {
   result=$?
   set +e
+  # Bash reports status 0 here when a signal stops the script.
+  if [[ -z "$complete" && "$result" == 0 ]]; then result=143; fi
   if [[ -n "$device" ]]; then
-    xcrun simctl io "$device" screenshot "$out/failure.png"
-    xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'process CONTAINS[c] "GodRollFinder" OR process CONTAINS[c] "XCTest"' > "$out/device.log"
+    bounded 30 xcrun simctl io "$device" screenshot "$out/failure.png"
+    if [[ -n "$worker" ]]; then
+      kill -TERM "-$worker" 2>/dev/null && sleep 5
+      kill -KILL "-$worker" 2>/dev/null
+    fi
+    bounded 60 xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'process CONTAINS[c] "GodRollFinder" OR process CONTAINS[c] "XCTest"' > "$out/device.log"
   fi
   release_device
   printf '{"exitCode":%d,"seconds":%d}\n' "$result" "$SECONDS" > "$out/result.json"
@@ -86,7 +97,7 @@ build() (
 )
 
 case "$mode" in
-  build) build; exit 0 ;;
+  build) build; complete=1; exit 0 ;;
   local) build; models=('iPhone 17e' 'iPhone 17 Pro Max' 'iPad Pro 13-inch (M5)') ;;
   test) tar -xzf "$archive" -C "$payload"; models=("$2") ;;
   *) exit 2 ;;
@@ -102,14 +113,12 @@ const runtime = list.filter(r => r.isAvailable && r.identifier.includes(".iOS-")
 if (!runtime) throw Error("Requested iOS runtime unavailable")
 console.log(runtime.identifier)')
 echo "$runtime"
-curl --proto '=https' --proto-redir '=https' -fsSL https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip -o "$work/maestro.zip"
+curl --max-time 300 --proto '=https' --proto-redir '=https' -fsSL https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip -o "$work/maestro.zip"
 echo "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff  $work/maestro.zip" | shasum -a 256 -c -
 unzip -q "$work/maestro.zip" -d "$work"
 export PATH="$work/maestro/bin:$PATH"
 maestro --version
-for model in "${models[@]}"; do
-  echo "$model"
-  device=$(xcrun simctl create "Smoke-$$" "$model" "$runtime")
+test_device() {
   xcrun simctl boot "$device"
   open -a Simulator --args -CurrentDeviceUDID "$device"
   xcrun simctl bootstatus "$device" -b
@@ -133,5 +142,26 @@ PYTHON
     )
     xcrun simctl uninstall "$device" "$id"
   done
+}
+
+for model in "${models[@]}"; do
+  echo "$model"
+  device=$(xcrun simctl create "Smoke-$$" "$model" "$runtime")
+  # Job control gives the device its own process group, so finish can stop all of it.
+  set -m
+  test_device < /dev/null &
+  worker=$!
+  set +m
+  deadline=$((SECONDS + device_seconds))
+  while kill -0 "$worker" 2>/dev/null; do
+    if ((SECONDS >= deadline)); then
+      echo "::error::$model exceeded $((device_seconds / 60)) minutes"
+      exit 124
+    fi
+    sleep 5
+  done
+  wait "$worker"
+  worker=
   release_device
 done
+complete=1

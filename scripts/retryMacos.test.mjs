@@ -24,14 +24,7 @@ function fixture(kind = 'validation') {
     ? ['Validation (macOS)', 'Validation (Linux)', 'SonarQube quality gate']
     : kind === 'build'
       ? ['build', 'select', 'Native smoke (iOS and iPadOS)', 'simulator']
-      : [
-          'simulator (iPhone 17e)',
-          'select',
-          'Native smoke (iOS and iPadOS)',
-          'build',
-          'simulator (iPhone 17 Pro Max)',
-          'simulator (iPad Pro 13-inch (M5))',
-        ];
+      : ['simulator', 'select', 'Native smoke (iOS and iPadOS)', 'build'];
   const jobs = names.map((name, i) => ({
     id: i + 10,
     name,
@@ -236,13 +229,27 @@ for (const [revision, change] of Object.entries({
     assert.deepEqual(f.posts, []);
   });
 
-test('multiple unassigned simulator cancellations require manual investigation', async () => {
+test('unassigned build and simulator cancellations together require manual investigation', async () => {
   const f = fixture('simulator');
-  const { id, name } = f.jobs[4];
-  f.jobs[4] = { ...f.jobs[0], id, name };
+  const { id, name } = f.jobs[3];
+  f.jobs[3] = { ...f.jobs[0], id, name };
   await f.execute();
   assert.deepEqual(f.posts, []);
 });
+
+for (const [name, change] of Object.entries({
+  'a device failure': (f) =>
+    Object.assign(f.jobs[0], { conclusion: 'failure', runner_id: 7, steps: [{}] }),
+  'a cancellation on a runner': (f) => (f.jobs[0].runner_id = 7),
+  'a skipped job after a successful build': (f) => (f.jobs[0].conclusion = 'skipped'),
+  'the former matrix job names': (f) => (f.jobs[0].name = 'simulator (iPhone 17e)'),
+}))
+  test(`never retry the simulator job for ${name}`, async () => {
+    const f = fixture('simulator');
+    change(f);
+    await f.execute();
+    assert.deepEqual(f.posts, []);
+  });
 
 test('comparison API errors stop recovery without a POST', async () => {
   const f = fixture();

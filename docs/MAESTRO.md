@@ -8,8 +8,8 @@ bash scripts/nativeSmoke.sh
 ```
 
 The [PR workflow](../.github/workflows/native-smoke.yml) checks the GitHub merge revision
-on standard public macOS 26 runners. Local execution builds HEAD and runs the same models
-serially. Keep the Mac logged in. The runner opens Simulator automatically and removes
+on standard public macOS 26 runners. Local execution builds HEAD. Both run the same models
+one after another. Keep the Mac logged in. The runner opens Simulator automatically and removes
 only the devices it creates. It selects the newest installed iOS runtime by default.
 Set `IOS_RUNTIME=27.2` locally to require that version. Hosted smoke coverage is separate
 from the [compatibility matrix](../TESTING.md#iphone-and-ipad-compatibility).
@@ -22,7 +22,7 @@ Markdown under docs. Tooling includes only the listed ticket workflow helpers, t
 test and mock, and the documentation checker and its test. These tools have no role
 in building or running the app. Mixing groups, changing app code, dependencies, config,
 workflows or native tests, deleting app files, unknown paths and empty diffs all run
-the full matrix. Both sides of renames count. A failed diff blocks the gate.
+the build and all three devices. Both sides of renames count. A failed diff blocks the gate.
 Other CI checks still run.
 
 The build job uses the npm download cache and a strict clean install. Both suites use the same
@@ -38,9 +38,24 @@ Every simulator checks the revision before installation. No signing credentials 
 
 ## Device evidence
 
-One build feeds independent iPhone 17e, iPhone 17 Pro Max and iPad Pro 13-inch (M5)
-jobs. Each uses checksum-verified Maestro 2.13.0 with a six-minute driver startup limit.
-Jobs run concurrently as hosted capacity allows. Each device runs all three flows.
+One build feeds one simulator job, which tests iPhone 17e, iPhone 17 Pro Max and
+iPad Pro 13-inch (M5) one after another on the same Mac. Each device gets a new simulator,
+checksum-verified Maestro 2.13.0 with a six-minute driver startup limit and all three flows.
+A failed device does not stop the next one. The job fails unless all three pass.
+
+A run needs two hosted Macs instead of four, so fewer jobs wait for a runner. In exchange,
+the device times add up, and rerunning the job repeats all three devices. In passing runs
+sampled on December 29, 2026, the test step averaged 11 to 14 minutes per device and took
+at most 23m 27s. Expect about 40 minutes for the simulator job.
+
+| Limit   | Applies to                     | When reached                                                                   |
+| ------- | ------------------------------ | ------------------------------------------------------------------------------ |
+| 30 min  | One device, also in local runs | The script saves evidence, removes the simulator and fails with exit code 124. |
+| 45 min  | One hosted device step         | Actions stops a stuck download or cleanup. Evidence may be incomplete.         |
+| 160 min | The whole simulator job        | Actions cancels the job. The limit fits three full steps, uploads and setup.   |
+
+After the first two limits the hosted job continues with the next device. Local runs stop
+at the first failed device. Cancelling a hosted run skips the remaining devices.
 
 - [Home](../tests/e2e/home.e2e.yaml) checks the title after clean launch and restart.
 - [UI](../tests/e2e/ui.e2e.yaml) uses a [test-only Expo screen](../tests/native/NativeUiSmoke.tsx)
@@ -51,6 +66,7 @@ Jobs run concurrently as hosted capacity allows. Each device runs all three flow
   checks transaction and file creation, then verifies the committed row, absent rollback
   row and exact bytes after a process restart without clearing data.
 
+Each hosted device has its own artifact, named `native-<model>-<attempt>-<sha>`.
 Inspect the printed evidence directory or seven-day Actions artifacts for run logs,
 durations, exit codes, JUnit reports and screenshots collected before completion or failure.
 The build archive expires after one day. Review logs before sharing them externally.
@@ -59,17 +75,19 @@ The build archive expires after one day. Review logs before sharing them externa
 
 Record Actions URLs, base, head and tested merge SHA, cache hit, job durations and total
 elapsed time including queueing. Compare a docs-only PR (1–3 minutes), a cold build
-(20–30 minutes) and a same-PR source change with matching native inputs (5–10 minutes
+(20–30 minutes) and a same-PR source change with matching native inputs (about 40 minutes
 for routine simulation). GitHub scopes PR-created caches to that PR. Cross-PR reuse
 is not guaranteed. Record queue delays separately.
 
 Protect main requires **Native smoke (iOS and iPadOS)**. The aggregate
-accepts successful selection plus either successful build and matrix or an eligible
+accepts successful selection plus either successful build and simulator jobs or an eligible
 skip decision with both jobs skipped. On a disposable PR, change the title assertion to an
 impossible value, verify assertion failure and blocked merge, then restore it and verify
 fresh success. Local execution cannot override a failed hosted check.
 
 ## Hosted baseline on December 12, 2026
+
+These runs tested each device in its own parallel job, before the single simulator job.
 
 Both attempts at head `57cdfb7` tested merge revision `a47e7de` on standard macOS 26.
 Both Home and persistence passed on all three devices. Times below use Actions job

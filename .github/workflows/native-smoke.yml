@@ -85,14 +85,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # One Mac tests every device in turn. A failed device never stops the next one.
   simulator:
     needs: build
     runs-on: macos-26
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        model: ['iPhone 17e', 'iPhone 17 Pro Max', 'iPad Pro 13-inch (M5)']
+    timeout-minutes: 160
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -101,23 +98,60 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+      - id: apps
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: apps-${{ github.run_id }}-${{ github.sha }}
           path: ${{ runner.temp }}
-      - name: Run both suites
-        id: smoke
-        env:
-          MODEL: ${{ matrix.model }}
-        run: bash scripts/nativeSmoke.sh test "$MODEL"
-      - name: Save native evidence
-        if: always() && steps.smoke.outputs.evidence != ''
+      - name: Test iPhone 17e
+        id: iphone
+        if: ${{ !cancelled() && steps.apps.outcome == 'success' }}
+        timeout-minutes: 45
+        run: exec bash scripts/nativeSmoke.sh test 'iPhone 17e'
+      - name: Save iPhone 17e evidence
+        if: always() && steps.iphone.outputs.evidence != ''
+        timeout-minutes: 5
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: native-${{ matrix.model }}-${{ github.run_attempt }}-${{ github.sha }}
-          path: ${{ steps.smoke.outputs.evidence }}
+          name: native-iPhone 17e-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ steps.iphone.outputs.evidence }}
           if-no-files-found: error
           retention-days: 7
+      - name: Test iPhone 17 Pro Max
+        id: iphone-max
+        if: ${{ !cancelled() && steps.apps.outcome == 'success' }}
+        timeout-minutes: 45
+        run: exec bash scripts/nativeSmoke.sh test 'iPhone 17 Pro Max'
+      - name: Save iPhone 17 Pro Max evidence
+        if: always() && steps.iphone-max.outputs.evidence != ''
+        timeout-minutes: 5
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: native-iPhone 17 Pro Max-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ steps.iphone-max.outputs.evidence }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Test iPad Pro 13-inch (M5)
+        id: ipad
+        if: ${{ !cancelled() && steps.apps.outcome == 'success' }}
+        timeout-minutes: 45
+        run: exec bash scripts/nativeSmoke.sh test 'iPad Pro 13-inch (M5)'
+      - name: Save iPad Pro 13-inch (M5) evidence
+        if: always() && steps.ipad.outputs.evidence != ''
+        timeout-minutes: 5
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: native-iPad Pro 13-inch (M5)-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ steps.ipad.outputs.evidence }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Require every device
+        if: always()
+        env:
+          RESULTS: ${{ steps.iphone.outcome }} ${{ steps.iphone-max.outcome }} ${{ steps.ipad.outcome }}
+        run: |
+          echo "iPhone 17e, iPhone 17 Pro Max, iPad Pro 13-inch (M5): $RESULTS"
+          [[ "$RESULTS" == 'success success success' ]]
 
   gate:
     name: Native smoke (iOS and iPadOS)
@@ -133,7 +167,7 @@ jobs:
           SIMULATOR: ${{ needs.simulator.result }}
         run: |
           case "$SELECT:$NATIVE:$BUILD:$SIMULATOR" in
-            success:true:success:success) echo "All simulator jobs passed" ;;
+            success:true:success:success) echo "All simulators passed" ;;
             success:false:skipped:skipped) echo "Documentation only or approved tooling only" ;;
             *) echo "::error::Incomplete native validation"; exit 1 ;;
           esac
