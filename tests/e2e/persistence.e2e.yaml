@@ -16,3 +16,9 @@ appId: dev.godrollfinder.persistencesmoke
 - tapOn: '^2[.] Verify after relaunch$'
 - assertVisible: '^PASS: committed row and file bytes persisted; rollback stayed absent[.]$'
 - takeScreenshot: persisted
+- tapOn: '^3[.] Check read-only Manifest$'
+- extendedWaitUntil:
+    visible: '(?s)^(PASS: Manifest|FAIL: ).*'
+    timeout: 60000
+- takeScreenshot: manifest
+- assertVisible: '^PASS: Manifest read, writes refused, files unchanged, missing file not created[.]$'

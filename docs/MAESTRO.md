@@ -49,7 +49,8 @@ Jobs run concurrently as hosted capacity allows. Each device runs all three flow
   Only the fixture offers a light preview after the first Retry. Loading stays visible as an independent sample while Retry changes error to empty.
 - [Persistence](../tests/e2e/persistence.e2e.yaml) requires a missing table before seeding,
   checks transaction and file creation, then verifies the committed row, absent rollback
-  row and exact bytes after a process restart without clearing data.
+  row and exact bytes after a process restart without clearing data. It ends with the read-only
+  Manifest check, which allows up to 60 seconds and accepts only its pass message.
 
 Inspect the printed evidence directory or seven-day Actions artifacts for run logs,
 durations, exit codes, JUnit reports and screenshots collected before completion or failure.

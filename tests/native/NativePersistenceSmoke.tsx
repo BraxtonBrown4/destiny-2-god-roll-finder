@@ -1,10 +1,11 @@
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { useRef, useState } from 'react';
 import { Button, StyleSheet, Text, View } from 'react-native';
 
 // Resolve from both this fixture and its copied location at src/app/index.tsx.
 import { openAppDatabase } from '../../src/database/appDatabase';
+import { ManifestDatabase, ManifestDatabaseError } from '../../src/database/manifestDatabase';
 import { AppStateRepository } from '../../src/repositories/appStateRepository';
 
 const databaseName = 'native-persistence-smoke.db';
@@ -98,6 +99,94 @@ async function verifyFixture() {
   }
 }
 
+/** The filenames and a content hash, so changed bytes and SQLite sidecar files are both visible. */
+function describeManifest(directory: Directory, file: File) {
+  const names = directory
+    .list()
+    .map(({ name }) => name)
+    .sort();
+  const { md5 } = file;
+  if (!md5) throw new Error('The Manifest fixture could not be hashed.');
+  return JSON.stringify({ md5, names });
+}
+
+async function createManifest(directory: Directory, file: File) {
+  const database = await openDatabaseAsync(file.name, { useNewConnection: true }, directory.uri);
+  try {
+    await database.execAsync(
+      'CREATE TABLE smoke_definitions (id INTEGER PRIMARY KEY, label TEXT NOT NULL)',
+    );
+    await database.runAsync('INSERT INTO smoke_definitions VALUES (?, ?)', 1, committedLabel);
+  } finally {
+    await database.closeAsync();
+  }
+}
+
+async function attemptManifestWrites(manifest: ManifestDatabase) {
+  // Use the wrapped connection without query_only so that SQLite's file mode must refuse the writes.
+  const connection = manifest['connection'];
+  await connection.execAsync('PRAGMA query_only = OFF');
+  for (const write of [
+    "INSERT INTO manifest.smoke_definitions VALUES (2, 'added')",
+    "UPDATE manifest.smoke_definitions SET label = 'changed'",
+    'DELETE FROM manifest.smoke_definitions',
+    'CREATE INDEX manifest.idx_smoke_definitions_label ON smoke_definitions (label)',
+  ]) {
+    const outcome = await connection.execAsync(write).then(() => 'The write succeeded.', String);
+    if (!outcome.includes('attempt to write a readonly database')) {
+      throw new Error(`Expected a read-only error for ${write} but got: ${outcome}`);
+    }
+  }
+  // SQLite reports the unchanged mode instead of an error.
+  const journal = await connection.getFirstAsync<{ journal_mode: string }>(
+    'PRAGMA manifest.journal_mode = WAL',
+  );
+  if (journal?.journal_mode !== 'delete') throw new Error('The journal mode changed.');
+}
+
+async function checkManifest() {
+  // The space checks that an escaped URI reaches the right file.
+  const directory = new Directory(Paths.document, 'manifest smoke');
+  if (directory.exists) directory.delete();
+  directory.create();
+  try {
+    const file = new File(directory, 'fixture.content');
+    await createManifest(directory, file);
+    const before = describeManifest(directory, file);
+
+    const manifest = await ManifestDatabase.open(file.uri);
+    try {
+      const readLabels = () =>
+        manifest.readAll<{ label: string }>(
+          'SELECT label FROM manifest.smoke_definitions WHERE id = ?',
+          1,
+        );
+      if ((await readLabels())[0]?.label !== committedLabel) {
+        throw new Error('The Manifest row was missing or incorrect.');
+      }
+      await attemptManifestWrites(manifest);
+      if ((await readLabels())[0]?.label !== committedLabel) {
+        throw new Error('The Manifest row changed.');
+      }
+    } finally {
+      await manifest.close();
+    }
+
+    const missing = new File(directory, 'missing.content');
+    const outcome: unknown = await ManifestDatabase.open(missing.uri).catch(
+      (error: unknown) => error,
+    );
+    if (!(outcome instanceof ManifestDatabaseError) || outcome.reason !== 'unavailable') {
+      throw new Error('Opening a missing Manifest did not fail as unavailable.');
+    }
+
+    const after = describeManifest(directory, file);
+    if (after !== before) throw new Error(`The Manifest changed from ${before} to ${after}`);
+  } finally {
+    directory.delete();
+  }
+}
+
 export default function NativePersistenceSmoke() {
   const [result, setResult] = useState('Choose a smoke step.');
   const [busy, setBusy] = useState(false);
@@ -136,6 +225,16 @@ export default function NativePersistenceSmoke() {
           await runStep(
             verifyFixture,
             'PASS: committed row and file bytes persisted; rollback stayed absent.',
+          )
+        }
+      />
+      <Button
+        title="3. Check read-only Manifest"
+        disabled={busy}
+        onPress={async () =>
+          await runStep(
+            checkManifest,
+            'PASS: Manifest read, writes refused, files unchanged, missing file not created.',
           )
         }
       />
