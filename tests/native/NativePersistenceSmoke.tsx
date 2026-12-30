@@ -1,5 +1,6 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
+import { Zip, ZipDeflate } from 'fflate';
 import { useRef, useState } from 'react';
 import { Button, StyleSheet, Text, View } from 'react-native';
 
@@ -7,12 +8,17 @@ import { Button, StyleSheet, Text, View } from 'react-native';
 import { openAppDatabase } from '../../src/database/appDatabase';
 import { ManifestDatabase, ManifestDatabaseError } from '../../src/database/manifestDatabase';
 import { AppStateRepository } from '../../src/repositories/appStateRepository';
+import { ManifestExtractor } from '../../src/services/manifestExtractor';
 
 const databaseName = 'native-persistence-smoke.db';
 const committedLabel = "fixture's committed value";
 const rollbackLabel = 'rolled back';
 const settingKey = 'native-smoke-setting';
 const fileBytes = new Uint8Array([0, 1, 127, 128, 255]);
+const mebibyte = 1024 * 1024;
+// Building the archive in JavaScript takes longer than extracting it. This size gives the extractor
+// hundreds of chunks and leaves slow simulators a wide margin within the two 60-second waits.
+const largeDatabaseBytes = 32 * mebibyte;
 
 function persistenceFile() {
   return new File(Paths.document, 'native-persistence-smoke.bin');
@@ -187,19 +193,99 @@ async function checkManifest() {
   }
 }
 
+/** Fill a database with varied JSON-like rows that compress to about a quarter of their size. */
+async function createLargeDatabase(directory: Directory, file: File) {
+  const database = await openDatabaseAsync(file.name, { useNewConnection: true }, directory.uri);
+  try {
+    await database.execAsync(`
+      CREATE TABLE smoke_definitions (id INTEGER PRIMARY KEY, json TEXT NOT NULL);
+      WITH RECURSIVE ids(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM ids WHERE id < 220000)
+      INSERT INTO smoke_definitions
+      SELECT id, printf(
+        '{"hash":%d,"values":[%d,%d,%d],"code":"%x%x","text":"Synthetic smoke entry %d of group %d"}',
+        id * 48271 % 2147483647, id * 16807 % 101, id * 69621 % 97, id * 39373 % 89,
+        id * 69621 % 2147483647, id * 39373 % 2147483647, id, id % 13
+      ) || printf('%.*c', 20 + id % 40, ' ')
+      FROM ids;
+    `);
+  } finally {
+    await database.closeAsync();
+  }
+  if (file.size < largeDatabaseBytes) throw new Error(`The database has only ${file.size} bytes.`);
+}
+
+async function createArchive(source: File, archive: File) {
+  let parts: Uint8Array[] = [];
+  const zip = new Zip((error, part) => {
+    if (error) throw error;
+    parts.push(part);
+  });
+  const entry = new ZipDeflate('fixture.content', { level: 1 });
+  zip.add(entry);
+  archive.create();
+  const input = source.open(FileMode.ReadOnly);
+  try {
+    const output = archive.open(FileMode.WriteOnly);
+    try {
+      let remaining = source.size;
+      while (remaining > 0) {
+        const chunk = await input.readBytes(mebibyte / 4);
+        if (chunk.length === 0) throw new Error('The database ended early.');
+        remaining -= chunk.length;
+        entry.push(chunk, remaining === 0);
+        if (remaining === 0) zip.end();
+        for (const part of parts) await output.writeBytes(part);
+        parts = [];
+      }
+    } finally {
+      output.close();
+    }
+  } finally {
+    input.close();
+  }
+}
+
+async function checkExtraction(report: (message: string) => void) {
+  const directory = new Directory(Paths.document, 'extraction smoke');
+  if (directory.exists) directory.delete();
+  directory.create();
+  try {
+    const source = new File(directory, 'source.sqlite');
+    const archive = new File(directory, 'archive.content');
+    const target = new File(directory, 'target.sqlite');
+    await createLargeDatabase(directory, source);
+    await createArchive(source, archive);
+    report('Archive ready. Extracting…');
+
+    const started = Date.now();
+    const result = await new ManifestExtractor().extract(archive.uri, target.uri, () => {});
+    const seconds = ((Date.now() - started) / 1000).toFixed(1);
+    if (result.status !== 'extracted') throw new Error(`Extraction failed as ${result.reason}.`);
+    if (result.bytes !== source.size || target.size !== source.size) {
+      throw new Error(`Extracted ${target.size} of ${source.size} bytes.`);
+    }
+    if (!source.md5 || target.md5 !== source.md5) throw new Error('The extracted bytes differ.');
+    const size = Math.floor(source.size / mebibyte);
+    report(`PASS: Extracted ${size} MiB in ${seconds} s. The size and hash match.`);
+  } finally {
+    directory.delete();
+  }
+}
+
 export default function NativePersistenceSmoke() {
   const [result, setResult] = useState('Choose a smoke step.');
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
 
-  async function runStep(step: () => Promise<void>, success: string) {
+  // A step without a fixed success message reports its own.
+  async function runStep(step: () => Promise<void>, success?: string) {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setResult('Running…');
     try {
       await step();
-      setResult(success);
+      if (success) setResult(success);
     } catch (error) {
       setResult(`FAIL: ${String(error)}`);
     } finally {
@@ -237,6 +323,11 @@ export default function NativePersistenceSmoke() {
             'PASS: Manifest read, writes refused, files unchanged, missing file not created.',
           )
         }
+      />
+      <Button
+        title="4. Extract large archive"
+        disabled={busy}
+        onPress={async () => await runStep(async () => await checkExtraction(setResult))}
       />
       <Text accessibilityLiveRegion="polite">{result}</Text>
     </View>
