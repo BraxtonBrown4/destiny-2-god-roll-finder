@@ -109,10 +109,12 @@ describe('weapon scenarios', () => {
     ({ sockets, variants, catalysts, rolls }) => {
       expect(sockets.map(({ index }) => index)).toEqual([...sockets.keys()]);
       const traits = sockets.filter(({ role }) => role === 'trait');
-      expect(traits.map(({ traitColumn }) => traitColumn)).toEqual(
-        [...traits.keys()].map((position) => position + 1),
+      // Columns count up from 1. Once one is unknown, so is every later one.
+      const numbered = sockets.filter(({ traitColumn }) => traitColumn !== null);
+      expect(numbered).toEqual(traits.slice(0, numbered.length));
+      expect(numbered.map(({ traitColumn }) => traitColumn)).toEqual(
+        [...numbered.keys()].map((position) => position + 1),
       );
-      expect(sockets.filter(({ traitColumn }) => traitColumn !== null)).toEqual(traits);
 
       expect(variants.map(({ socketIndex }) => socketIndex)).toEqual(
         traits.map(({ index }) => index),
@@ -130,7 +132,7 @@ describe('weapon scenarios', () => {
       }
       for (const { first, second, isValid } of rolls) {
         const fits = [first, second].every((hash, position) =>
-          traits[position]?.plugs.some((plug) => plug.hash === hash),
+          numbered[position]?.plugs.some((plug) => plug.hash === hash),
         );
         expect({ first, second, isValid }).toEqual({ first, second, isValid: fits });
       }

@@ -25,6 +25,7 @@ import {
   statGroupDefinition,
   weaponDefinition,
   type FixtureRow,
+  type SocketOptions,
 } from './definitionBuilders';
 
 // Every name, path and hash is invented, except the enum values, category strings and slot hashes
@@ -40,7 +41,10 @@ export interface ExpectedVariants {
   }[])[];
 }
 
-/** Whether one weapon version can hold the first perk in trait column 1 and the second in 2. */
+/**
+ * Whether one weapon version is known to hold the first perk in trait column 1 and the second in 2.
+ * False when the columns are unknown.
+ */
 export interface ExpectedRoll {
   readonly first: BungieHash;
   readonly second: BungieHash;
@@ -97,6 +101,9 @@ export const WEAPON_HASHES = {
   unusual: fixtureHash(1_001_008),
   missingData: fixtureHash(4_000_001_009),
   brokenReferences: fixtureHash(1_001_010),
+  unusableEarlierSocket: fixtureHash(4_000_001_011),
+  incompleteEarlierSocket: fixtureHash(1_001_012),
+  mixedEarlierSocket: fixtureHash(4_000_001_013),
 } as const;
 
 export type WeaponScenarioName = keyof typeof WEAPON_HASHES;
@@ -250,7 +257,20 @@ const SHARED_ROWS: readonly FixtureRow[] = [
   malformed('DestinyPlugSetDefinition', HASHES.malformedSet, '[]'),
 ];
 
+/** A weapon whose first socket is in doubt, followed by one Alder and one Dogwood trait socket. */
+function doubtfulColumnsRow(hash: BungieHash, firstSocket: SocketOptions) {
+  return weaponDefinition(hash, {
+    name: 'Test Sextant',
+    sockets: [firstSocket, { initial: PLUGS.alder.hash }, { initial: PLUGS.dogwood.hash }],
+  });
+}
+
 const WEAPON_ROWS: readonly FixtureRow[] = [
+  doubtfulColumnsRow(WEAPON_HASHES.unusableEarlierSocket, { initial: HASHES.absentPlug }),
+  doubtfulColumnsRow(WEAPON_HASHES.incompleteEarlierSocket, { randomizedSet: HASHES.absentSet }),
+  doubtfulColumnsRow(WEAPON_HASHES.mixedEarlierSocket, {
+    reusable: [PLUGS.cedar.hash, PLUGS.barrel.hash],
+  }),
   weaponDefinition(WEAPON_HASHES.originalRelease, {
     name: 'Test Lantern',
     icon: '/synthetic/lantern-original.png',
@@ -384,12 +404,16 @@ const WEAPON_ROWS: readonly FixtureRow[] = [
     rarity: { tierType: 97, label: 'Test Future Rarity' },
     statGroup: HASHES.statGroup,
     stats: [],
-    // The last socket mixes two known roles.
+    // The fourth socket mixes two known roles. No earlier socket can be a trait socket, so the trait
+    // columns stay numbered.
     sockets: [
       { initial: PLUGS.blade.hash },
       { initial: PLUGS.guard.hash },
       { initial: PLUGS.ornament.hash },
       { reusable: [PLUGS.barrel.hash, PLUGS.magazine.hash] },
+      { initial: PLUGS.alder.hash },
+      { initial: 0 },
+      { initial: PLUGS.dogwood.hash },
     ],
   }),
   weaponDefinition(WEAPON_HASHES.missingData, {}),
@@ -497,6 +521,35 @@ function expectStats(bay: number | null, ash: number | null, cork: number | null
 }
 
 const NO_STAT_VALUES = expectStats(null, null, null);
+
+/** The trait sockets keep their role, but no column is claimed and no roll is confirmed. */
+function expectDoubtfulColumns(hash: BungieHash, firstSocket: WeaponSocket): WeaponScenario {
+  return {
+    identity: {
+      hash,
+      name: 'Test Sextant',
+      type: NOTHING,
+      ammo: NOTHING,
+      slot: NOTHING,
+      element: NOTHING,
+      rarity: NOTHING,
+      version: NO_VERSION,
+      thumbnailPath: null,
+      stats: null,
+    },
+    sockets: [
+      firstSocket,
+      expectSocket(1, 'trait', [expectPlug(PLUGS.alder, 'initial')]),
+      expectSocket(2, 'trait', [expectPlug(PLUGS.dogwood, 'initial')]),
+    ],
+    variants: [
+      { socketIndex: 1, groups: [[{ hash: PLUGS.alder.hash, isEnhanced: false }]] },
+      { socketIndex: 2, groups: [[{ hash: PLUGS.dogwood.hash, isEnhanced: false }]] },
+    ],
+    catalysts: [],
+    rolls: [{ first: PLUGS.alder.hash, second: PLUGS.dogwood.hash, isValid: false }],
+  };
+}
 
 /** The expected mapping of every weapon in the standard synthetic Manifest. */
 export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenario>> = {
@@ -827,10 +880,16 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
         expectPlug(PLUGS.barrel, 'reusable'),
         expectPlug(PLUGS.magazine, 'reusable'),
       ]),
+      expectSocket(4, 'trait', [expectPlug(PLUGS.alder, 'initial')], { traitColumn: 1 }),
+      expectSocket(5, 'other', []),
+      expectSocket(6, 'trait', [expectPlug(PLUGS.dogwood, 'initial')], { traitColumn: 2 }),
     ],
-    variants: [],
+    variants: [
+      { socketIndex: 4, groups: [[{ hash: PLUGS.alder.hash, isEnhanced: false }]] },
+      { socketIndex: 6, groups: [[{ hash: PLUGS.dogwood.hash, isEnhanced: false }]] },
+    ],
     catalysts: [],
-    rolls: [],
+    rolls: [{ first: PLUGS.alder.hash, second: PLUGS.dogwood.hash, isValid: true }],
   },
   missingData: {
     identity: {
@@ -874,13 +933,11 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
       expectSocket(2, 'barrel', [expectPlug(PLUGS.barrel, 'initial')], { isComplete: false }),
       expectSocket(3, 'other', [expectPlug(ABSENT_PLUG, 'initial')]),
       expectSocket(4, 'other', []),
-      // The unusable plug does not hide the trait column.
-      expectSocket(
-        5,
-        'trait',
-        [expectPlug(ABSENT_PLUG, 'reusable'), expectPlug(PLUGS.dogwood, 'reusable')],
-        { traitColumn: 2 },
-      ),
+      // The unusable plug does not hide the role, but sockets 1 and 3 leave the column in doubt.
+      expectSocket(5, 'trait', [
+        expectPlug(ABSENT_PLUG, 'reusable'),
+        expectPlug(PLUGS.dogwood, 'reusable'),
+      ]),
     ],
     variants: [
       { socketIndex: 0, groups: [[{ hash: PLUGS.alder.hash, isEnhanced: false }]] },
@@ -893,6 +950,21 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
       },
     ],
     catalysts: [],
-    rolls: [],
+    rolls: [{ first: PLUGS.alder.hash, second: PLUGS.dogwood.hash, isValid: false }],
   },
+  unusableEarlierSocket: expectDoubtfulColumns(
+    WEAPON_HASHES.unusableEarlierSocket,
+    expectSocket(0, 'other', [expectPlug(ABSENT_PLUG, 'initial')]),
+  ),
+  incompleteEarlierSocket: expectDoubtfulColumns(
+    WEAPON_HASHES.incompleteEarlierSocket,
+    expectSocket(0, 'other', [], { isComplete: false }),
+  ),
+  mixedEarlierSocket: expectDoubtfulColumns(
+    WEAPON_HASHES.mixedEarlierSocket,
+    expectSocket(0, 'other', [
+      expectPlug(PLUGS.cedar, 'reusable'),
+      expectPlug(PLUGS.barrel, 'reusable'),
+    ]),
+  ),
 };

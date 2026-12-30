@@ -1,6 +1,6 @@
 # Synthetic Manifest fixtures
 
-**Fixture version: 1.** `FIXTURE_VERSION` in
+**Fixture version: 2.** `FIXTURE_VERSION` in
 [manifestFixture.ts](../tests/fixtures/manifest/manifestFixture.ts) holds the same number. Raise both
 when a change to the rows or expected results changes what a test proves.
 
@@ -17,16 +17,17 @@ that the code matches our assumptions, not that the assumptions match Bungie's d
 | `nodeSqlite.ts`                    | Replaces the Expo SQLite bridge with real SQLite in Node              |
 | `manifestFixture.test.ts`          | Checks the fixture itself, including repeatable bytes and its cleanup |
 
-| Scenario                                      | Covers                                                                                        |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `originalRelease`, `reissue`                  | Same name with different hashes, versions, stats and perks; valid and invalid rolls           |
-| `enhanced`                                    | A linked normal and enhanced perk, and perks with only one version                            |
-| `sameNamePerks`                               | Same-name perks that must not be linked, and unclear enhanced markers                         |
-| `exoticWithCatalyst`, `exoticWithoutCatalyst` | A catalyst with a known and an absent effect; a placeholder without a catalyst                |
-| `exoticMissingCatalyst`                       | A catalyst whose definition is absent                                                         |
-| `unusual`                                     | A blade and guard, an unrecognized and a mixed socket, and unknown type, ammo, slot and so on |
-| `missingData`, `brokenReferences`             | Absent fields, and absent or malformed stat groups, plug sets, plugs and socket entries       |
-| `EXPECTED_LOOKUPS`                            | Null, empty, truncated and non-object JSON, wrong or signed embedded hashes, and absent rows  |
+| Scenario                                                                 | Covers                                                                                        |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `originalRelease`, `reissue`                                             | Same name with different hashes, versions, stats and perks; valid and invalid rolls           |
+| `enhanced`                                                               | A linked normal and enhanced perk, and perks with only one version                            |
+| `sameNamePerks`                                                          | Same-name perks that must not be linked, and unclear enhanced markers                         |
+| `exoticWithCatalyst`, `exoticWithoutCatalyst`                            | A catalyst with a known and an absent effect; a placeholder without a catalyst                |
+| `exoticMissingCatalyst`                                                  | A catalyst whose definition is absent                                                         |
+| `unusual`                                                                | A blade and guard, an unrecognized and a mixed socket, and unknown type, ammo, slot and so on |
+| `missingData`, `brokenReferences`                                        | Absent fields, and absent or malformed stat groups, plug sets, plugs and socket entries       |
+| `unusableEarlierSocket`, `incompleteEarlierSocket`, `mixedEarlierSocket` | Trait sockets whose column is unknown because an earlier socket might also be a trait socket  |
+| `EXPECTED_LOOKUPS`                                                       | Null, empty, truncated and non-object JSON, wrong or signed embedded hashes, and absent rows  |
 
 ## Use
 
