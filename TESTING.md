@@ -72,6 +72,10 @@ a recovery, interrupts each one with an error and with a simulated crash, then r
 the active version, remaining files and settings. It does not cover iOS file behavior, power loss,
 real termination or the time a full integrity check takes on a device.
 
+The [Manifest extractor tests](src/services/manifestExtractor.test.ts) build ZIP bytes and extract them
+between real temporary files. They replace only Expo's file API, so native reads, writes and speed
+need the native smoke below.
+
 `npm run test:ci` runs Jest noninteractively and measures application source under `src/`. It prints
 coverage and writes `coverage/coverage-summary.json` and `coverage/lcov.info`. The approved 80%
 new-code coverage target and exclusions are tracked in
@@ -206,10 +210,14 @@ npx expo run:ios --configuration Release --no-bundler --device
    a synthetic database, opens it through `ManifestDatabase` and reads a row. It then turns off
    `query_only`, attempts writes and a journal mode change, and compares the file's MD5 hash and the
    folder listing with those from before opening. It needs no seed data. Expo Go cannot pass it.
+6. Tap **4. Extract large archive**. Expect `Archive ready. Extracting…`, then
+   `PASS: Extracted 35 MiB in <seconds> s. The size and hash match.` This step builds a synthetic
+   database, compresses it, extracts it through `ManifestExtractor` and compares the size and MD5 hash.
+   The time covers extraction only. Building the archive takes longer.
 
 Record the tested commit, Xcode version, simulator model and OS, termination and launch output,
-and screenshots or the exact messages from all four checks. The read-only Manifest step has no
-recorded iOS result yet. For the earlier steps, the [hosted three-device Release
+and screenshots or the exact messages from all five checks. The read-only Manifest and extraction
+steps have no recorded iOS result yet. For the earlier steps, the [hosted three-device Release
 matrix](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/49036177544) passed
 using fixture revision `1b2502e` and its dependency delta. This is simulator evidence, not
 physical-device evidence. Keep the temporary Home route and native project changes in the

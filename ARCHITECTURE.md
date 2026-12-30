@@ -66,6 +66,26 @@ and dropped any version 1 row, because it named no file.
 Expo's [app configuration](app.json) and the installed Manifest version comes from Bungie via
 the installation record. These values advance independently.
 
+## Manifest extraction
+
+`ManifestExtractor.extract` unpacks a staged archive into a new file. It uses `fflate` because Expo
+has no ZIP reader. The archive is read in 16 KiB chunks through asynchronous file handles, so neither
+file is held in memory and the JavaScript thread is free between chunks.
+
+- **Checked before writing:** the archive holds exactly one regular file with a plain name, stored or
+  deflated and not encrypted. Its headers must agree and account for every byte of the archive. The
+  name is never used as a path. Data descriptors are supported and ZIP64 is rejected.
+- **Limits:** the database can be at most 1 GiB, twice the download limit. The device must have that
+  size plus 50 MiB free.
+- **Checked while writing:** output never exceeds the declared size. The final size, CRC-32 and end of
+  the compressed data must match exactly.
+
+A failure is `invalid` when the archive is bad and `storage` when a file operation or the free space
+check failed. It removes only the target that the call created. An existing target is never replaced
+and the archive always stays with the caller. A matching checksum does not prove that the file is a
+usable database, which needs separate validation. iOS speed and memory use are unproven until the
+[native smoke](TESTING.md#native-sqlite-and-file-persistence) and a physical iPhone test pass.
+
 ## Manifest SQLite
 
 `ManifestDatabase.open` takes the plain `file:///` URI of an existing Manifest and is the only

@@ -36,3 +36,13 @@ appId: dev.godrollfinder.persistencesmoke
     timeout: 60000
 - takeScreenshot: manifest
 - assertVisible: '^PASS: Manifest read, writes refused, files unchanged, missing file not created[.]$'
+- tapOn: '^4[.] Extract large archive$'
+# Building the archive and extracting it each get a full wait.
+- extendedWaitUntil:
+    visible: '(?s)^(Archive ready|PASS: Extracted|FAIL: ).*'
+    timeout: 60000
+- extendedWaitUntil:
+    visible: '(?s)^(PASS: Extracted|FAIL: ).*'
+    timeout: 60000
+- takeScreenshot: extraction
+- assertVisible: '^PASS: Extracted [0-9]+ MiB in [0-9.]+ s[.] The size and hash match[.]$'
