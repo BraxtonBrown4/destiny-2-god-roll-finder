@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  hasField,
   isJsonObject,
   readArray,
   readBoolean,
@@ -51,6 +52,18 @@ describe('JSON field readers', () => {
     expect(read({}, 'text')).toBeNull();
     expect(read(null, 'text')).toBeNull();
     for (const field of Object.keys(SAMPLES)) expect(read(inherited, field)).toBeNull();
+  });
+
+  it('tells an absent or null field apart from one of the wrong type', () => {
+    for (const field of Object.keys(SAMPLES)) {
+      expect({ field, isPresent: hasField(SAMPLES, field) }).toEqual({
+        field,
+        isPresent: field !== 'nothing',
+      });
+    }
+    expect(hasField(SAMPLES, 'missing')).toBe(false);
+    expect(hasField({}, 'constructor')).toBe(false);
+    expect(hasField(null, 'text')).toBe(false);
   });
 
   it('reads through a missing parent without a separate check', () => {

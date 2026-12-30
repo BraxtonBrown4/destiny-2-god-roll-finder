@@ -6,17 +6,10 @@ export type BungieHash = number & { readonly [hashBrand]: true };
 const MAX_HASH = 0xffff_ffff;
 const MIN_SQLITE_ID = -0x8000_0000;
 const MAX_SQLITE_ID = 0x7fff_ffff;
-const DECIMAL_HASH = /^[1-9]\d{0,9}$/;
 
 /** Accept only a number in the unsigned form. Signed database ids need `fromSqliteId`. */
 export function isBungieHash(value: unknown): value is BungieHash {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_HASH;
-}
-
-/** Read a hash from decimal text, such as a route parameter, or return null when it is invalid. */
-export function parseBungieHash(text: string): BungieHash | null {
-  const value = DECIMAL_HASH.test(text) ? Number(text) : null;
-  return isBungieHash(value) ? value : null;
 }
 
 /** Convert to the signed 32-bit row id that the Manifest uses for the same hash. */

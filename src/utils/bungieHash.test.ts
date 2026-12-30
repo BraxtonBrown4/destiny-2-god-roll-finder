@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { fromSqliteId, isBungieHash, parseBungieHash, toSqliteId } from './bungieHash';
+import { fromSqliteId, isBungieHash, toSqliteId } from './bungieHash';
 
 const PAIRS = [
   { hash: 1, id: 1 },
@@ -15,7 +15,6 @@ describe('Bungie hashes', () => {
     if (!isBungieHash(hash)) throw new Error('Expected a valid hash.');
     expect(toSqliteId(hash)).toBe(id);
     expect(fromSqliteId(id)).toBe(hash);
-    expect(parseBungieHash(String(hash))).toBe(hash);
   });
 
   it.each([0, -1, 1.5, 4_294_967_296, NaN, Infinity, '1', null, undefined, {}])(
@@ -31,21 +30,4 @@ describe('Bungie hashes', () => {
       expect(fromSqliteId(id)).toBeNull();
     },
   );
-
-  it.each([
-    '',
-    '0',
-    '01',
-    '-1',
-    '+1',
-    '1.0',
-    '1e3',
-    '0x1',
-    ' 1',
-    '1\n',
-    '4294967296',
-    '99999999999',
-  ])('rejects %j as hash text', (text) => {
-    expect(parseBungieHash(text)).toBeNull();
-  });
 });

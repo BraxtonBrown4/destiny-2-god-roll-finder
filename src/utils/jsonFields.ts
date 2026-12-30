@@ -14,6 +14,14 @@ function readField(source: JsonObject | null, field: string): unknown {
   return source && Object.hasOwn(source, field) ? source[field] : undefined;
 }
 
+/**
+ * Tell whether a field holds anything except null. Every reader returns null both for an absent field
+ * and for one of the wrong type, so check this first when the second case means damage.
+ */
+export function hasField(source: JsonObject | null, field: string): boolean {
+  return (readField(source, field) ?? null) !== null;
+}
+
 /** Read text exactly as written, including empty text. Null when absent or not a string. */
 export function readString(source: JsonObject | null, field: string): string | null {
   const value = readField(source, field);
