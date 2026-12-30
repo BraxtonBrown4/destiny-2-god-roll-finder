@@ -201,8 +201,9 @@ npx expo run:ios --configuration Release --no-bundler --device
    folder listing with those from before opening. It needs no seed data. Expo Go cannot pass it.
 
 Record the tested commit, Xcode version, simulator model and OS, termination and launch output,
-and screenshots or the exact messages from all four checks. The read-only Manifest step has no
-recorded iOS result yet. For the earlier steps, the [hosted three-device Release
+and screenshots or the exact messages from all four checks. The read-only Manifest step first
+passed on [iPhone 17e and iPhone 17 Pro Max simulators](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/52548860603)
+at `fcedafc`. For the earlier steps, the [hosted three-device Release
 matrix](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/49036177544) passed
 using fixture revision `1b2502e` and its dependency delta. This is simulator evidence, not
 physical-device evidence. Keep the temporary Home route and native project changes in the

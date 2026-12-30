@@ -84,8 +84,8 @@ in-memory database and attaches the Manifest to it as `manifest`.
 Attaching by URI needs the `SQLITE_USE_URI=1` build flag, set through the `expo-sqlite` plugin in
 [app.json](app.json). Expo Go lacks the flag and cannot open the Manifest, so Manifest features need
 a native build. The flag applies only while `expo-sqlite` compiles from source, as the pinned version
-does. Without it, opening fails. iOS behavior is unproven until the
-[native smoke](TESTING.md#native-sqlite-and-file-persistence) passes.
+does. Without it, opening fails. The [native smoke](TESTING.md#native-sqlite-and-file-persistence) checks
+this on iOS simulators. Physical iPhone behavior is untested.
 
 `immutable=1` tells SQLite that the file never changes while it is open. The installer
 ([#35](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/35)) must close the
