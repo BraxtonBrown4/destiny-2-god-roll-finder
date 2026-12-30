@@ -292,10 +292,17 @@ describe('plug sources', () => {
   it('keeps sockets separate and in the order of the weapon', async () => {
     setPlugSet(RANDOMIZED, [ALDER, true]);
     setWeapon({ randomizedPlugSetHash: RANDOMIZED }, null, { singleInitialItemHash: ALDER });
+    // The damaged second socket could be a trait socket, so the third has no certain column.
     expect(await findSockets()).toMatchObject([
       { index: 0, traitColumn: 1, isComplete: true, plugs: [{ source: 'randomized' }] },
       { index: 1, traitColumn: null, isComplete: false, plugs: [] },
-      { index: 2, traitColumn: 2, isComplete: true, plugs: [{ source: 'initial' }] },
+      {
+        index: 2,
+        role: 'trait',
+        traitColumn: null,
+        isComplete: true,
+        plugs: [{ source: 'initial' }],
+      },
     ]);
   });
 });

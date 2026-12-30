@@ -12,8 +12,10 @@ export type RollChoices = ReadonlyMap<number, readonly BungieHash[]>;
  * sockets of a single weapon version.
  *
  * Every listed perk counts, including those whose `canCurrentlyRoll` is false or null. To apply a
- * stricter rule, remove those plugs from the sockets first. A false result is not conclusive when a
- * socket has `isComplete` set to false, because the missing data could contain the perk.
+ * stricter rule, remove those plugs from the sockets first.
+ *
+ * A false result is not conclusive when a socket is not complete or a trait socket has no column
+ * number, because the perk could be in the part that is unknown.
  */
 export function supportsRoll(sockets: readonly WeaponSocket[], choices: RollChoices): boolean {
   // Each column is its own socket, so the columns can be checked independently.

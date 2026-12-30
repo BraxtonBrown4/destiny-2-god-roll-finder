@@ -105,6 +105,15 @@ describe('roll compatibility', () => {
     expect(supportsRoll([], new Map())).toBe(true);
   });
 
+  it('does not confirm a perk whose column is unknown', () => {
+    const sockets = [ALDER, CEDAR].map((perk, index): WeaponSocket => ({
+      ...socket(index, null, [perk]),
+      role: 'trait',
+    }));
+    expect(supportsRoll(sockets, new Map([[1, [ALDER]]]))).toBe(false);
+    expect(supportsRoll(sockets, new Map([[2, [CEDAR]]]))).toBe(false);
+  });
+
   it.each([true, false, null])(
     'counts a listed perk whose canCurrentlyRoll is %s',
     (canCurrentlyRoll) => {

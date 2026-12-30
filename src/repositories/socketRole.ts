@@ -8,27 +8,34 @@ const ROLES_BY_CATEGORY: ReadonlyMap<string, SocketRole> = new Map(
   ),
 );
 
-function findRole(plugs: readonly WeaponPlug[]): SocketRole {
+/** Collect the role of every plug that has a category. A plug without one is not evidence. */
+function findRoles(plugs: readonly WeaponPlug[]): ReadonlySet<SocketRole> {
   const roles = new Set<SocketRole>();
   for (const { categoryIdentifier } of plugs) {
-    // A plug without a category is not evidence, so one damaged plug cannot hide a trait column.
     if (categoryIdentifier) roles.add(ROLES_BY_CATEGORY.get(categoryIdentifier) ?? 'other');
   }
-  const [role = 'other'] = roles;
-  return roles.size === 1 ? role : 'other';
+  return roles;
 }
 
 /**
- * Give each socket the role that all of its categorized plugs share, or `other`. Trait columns are
- * numbered in the given order, so pass every socket of one weapon in socket order. A trait socket
- * whose plugs are all unusable becomes `other`, and the columns after it are numbered without it.
+ * Give each socket the role that all of its categorized plugs share, or `other`. Pass every socket
+ * of one weapon in socket order, because trait columns are numbered in that order. Numbering stops
+ * after a socket that might be an unrecognized trait socket, as `WeaponSocket.traitColumn` explains.
  */
 export function assignSocketRoles(
   sockets: readonly Omit<WeaponSocket, 'role' | 'traitColumn'>[],
 ): WeaponSocket[] {
   let traitCount = 0;
+  let isColumnKnown = true;
   return sockets.map((socket) => {
-    const role = findRole(socket.plugs);
-    return { ...socket, role, traitColumn: role === 'trait' ? ++traitCount : null };
+    const roles = findRoles(socket.plugs);
+    const [onlyRole = 'other'] = roles;
+    const role = roles.size === 1 ? onlyRole : 'other';
+    if (role === 'trait') {
+      return { ...socket, role, traitColumn: isColumnKnown ? ++traitCount : null };
+    }
+    const isUnclassified = roles.size === 0 && (socket.plugs.length > 0 || !socket.isComplete);
+    if (roles.has('trait') || isUnclassified) isColumnKnown = false;
+    return { ...socket, role, traitColumn: null };
   });
 }

@@ -21,11 +21,24 @@ function plug(categoryIdentifier: string | null): WeaponPlug {
   };
 }
 
-/** Classify one socket for each list of plug categories. */
-function assign(...sockets: (string | null)[][]) {
+interface SocketInput {
+  readonly categories: readonly (string | null)[];
+  readonly isComplete: boolean;
+}
+
+function assignAll(sockets: readonly SocketInput[]) {
   return assignSocketRoles(
-    sockets.map((categories, index) => ({ index, plugs: categories.map(plug), isComplete: true })),
+    sockets.map(({ categories, isComplete }, index) => ({
+      index,
+      plugs: categories.map(plug),
+      isComplete,
+    })),
   ).map(({ role, traitColumn }) => [role, traitColumn]);
+}
+
+/** Classify one complete socket for each list of plug categories. */
+function assign(...sockets: (string | null)[][]) {
+  return assignAll(sockets.map((categories) => ({ categories, isComplete: true })));
 }
 
 describe('socket roles', () => {
@@ -76,16 +89,74 @@ describe('socket roles', () => {
     expect(assign(categories)).toEqual([['other', null]]);
   });
 
-  it('does not count a socket without usable plugs as a trait column', () => {
-    expect(assign(['frames'], [null], [], ['frames'])).toEqual([
+  it('ignores plugs without a category when others agree', () => {
+    expect(assign([null, 'frames', ''])).toEqual([['trait', 1]]);
+  });
+});
+
+describe('trait columns after an unclear socket', () => {
+  const trait = { categories: ['frames'], isComplete: true };
+
+  it.each([
+    { label: 'an unusable plug', categories: [null], isComplete: true },
+    { label: 'a plug with an empty category', categories: [''], isComplete: true },
+    { label: 'an unusable plug and missing data', categories: [null], isComplete: false },
+    { label: 'no plugs and missing data', categories: [], isComplete: false },
+    {
+      label: 'a trait plug before another role',
+      categories: ['frames', 'barrels'],
+      isComplete: true,
+    },
+    {
+      label: 'a trait plug after another role',
+      categories: ['origins', 'frames'],
+      isComplete: true,
+    },
+    { label: 'a trait plug and an unknown one', categories: ['test', 'frames'], isComplete: true },
+  ])('are unknown when it has $label', ({ categories, isComplete }) => {
+    // The column before the unclear socket is certain, and none after it can be.
+    expect(assignAll([trait, { categories, isComplete }, trait, trait])).toEqual([
       ['trait', 1],
       ['other', null],
-      ['other', null],
-      ['trait', 2],
+      ['trait', null],
+      ['trait', null],
     ]);
   });
 
-  it('ignores plugs without a category when others agree', () => {
-    expect(assign([null, 'frames', ''])).toEqual([['trait', 1]]);
+  it.each([
+    { label: 'complete and empty', categories: [], isComplete: true, role: 'other' },
+    { label: 'unrecognized', categories: ['test'], isComplete: true, role: 'other' },
+    { label: 'partly unusable', categories: ['test', null], isComplete: true, role: 'other' },
+    {
+      label: 'unrecognized and incomplete',
+      categories: ['test'],
+      isComplete: false,
+      role: 'other',
+    },
+    {
+      label: 'a mix without traits',
+      categories: ['barrels', 'origins'],
+      isComplete: true,
+      role: 'other',
+    },
+    {
+      label: 'an incomplete barrel',
+      categories: ['barrels', null],
+      isComplete: false,
+      role: 'barrel',
+    },
+  ])('stay numbered when it is $label', ({ categories, isComplete, role }) => {
+    expect(assignAll([{ categories, isComplete }, trait])).toEqual([
+      [role, null],
+      ['trait', 1],
+    ]);
+  });
+
+  it('stay numbered after an incomplete trait socket', () => {
+    const incomplete = { categories: ['frames', null], isComplete: false };
+    expect(assignAll([incomplete, trait])).toEqual([
+      ['trait', 1],
+      ['trait', 2],
+    ]);
   });
 });
