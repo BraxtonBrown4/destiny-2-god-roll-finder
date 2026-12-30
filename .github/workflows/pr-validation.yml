@@ -95,12 +95,37 @@ jobs:
       - name: Run pinned Expo Doctor
         if: runner.os == 'Linux'
         run: npm run check:doctor
-      - name: Audit all dependencies
+      # Without an explicit blocking=false, findings fail the job.
+      - name: Decide whether audit findings block
+        id: audit-policy
         if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/selectAudit.mjs "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+      - name: Audit all dependencies
+        id: audit-all
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
+        continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}
         run: npm audit
       - name: Audit production dependencies
+        id: audit-production
         if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
+        continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}
         run: npm audit --omit=dev
+      - name: Report audit findings
+        if: ${{ !cancelled() && (steps.audit-all.outcome == 'failure' || steps.audit-production.outcome == 'failure') }}
+        env:
+          BLOCKING: ${{ steps.audit-policy.outputs.blocking }}
+        run: |
+          message='npm audit found advisories or could not finish. Open the audit steps for details.'
+          level=error
+          if [[ "$BLOCKING" == false ]]; then
+            level=warning
+            message="$message This does not block the pull request, because it changes no npm files."
+          fi
+          echo "::$level title=npm audit::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
       - name: Bind Jest coverage to the tested revision
         if: runner.os == 'Linux'
         run: |
