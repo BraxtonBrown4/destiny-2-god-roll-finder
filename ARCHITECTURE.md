@@ -67,6 +67,34 @@ of settings. Migrations run against `app-state.db`.
 Expo's [app configuration](app.json) and the installed Manifest version comes from Bungie via
 the installation record. These values advance independently.
 
+## Manifest SQLite
+
+`ManifestDatabase.open` takes the plain `file:///` URI of an existing Manifest and is the only
+supported way to open one. Expo SQLite always opens files as writable, so the class opens an
+in-memory database and attaches the Manifest to it as `manifest`.
+
+- **Enforced by SQLite:** the attachment uses `mode=ro&immutable=1`. SQLite refuses writes, does not
+  create a missing file and leaves no journal files beside the Manifest.
+- **Checked on every open:** a `DELETE` that matches no rows must fail with SQLite's read-only error.
+  Success or any other error closes the connection and rejects. There is no writable fallback.
+- **Advisory only:** `PRAGMA query_only` can be switched off and does not block a journal mode change.
+  `readAll` also accepts only statements that start with `SELECT` or `WITH`, so callers cannot
+  attach, detach or reconfigure databases by accident.
+
+Attaching by URI needs the `SQLITE_USE_URI=1` build flag, set through the `expo-sqlite` plugin in
+[app.json](app.json). Expo Go lacks the flag and cannot open the Manifest, so Manifest features need
+a native build. The flag applies only while `expo-sqlite` compiles from source, as the pinned version
+does. Without it, opening fails. The [native smoke](TESTING.md#native-sqlite-and-file-persistence) checks
+this on iOS simulators. Physical iPhone behavior is untested.
+
+`immutable=1` tells SQLite that the file never changes while it is open. The installer
+([#35](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/35)) must close the
+database before replacing or deleting the file, and use a new filename for each Manifest version.
+`close` waits for active reads. If it rejects, the file can still be open, so retry it first.
+
+Only UTF-8 databases can be attached. Confirm the real Manifest's encoding before its first permitted
+use.
+
 ## Bootstrap decisions
 
 Use free local tooling and standard GitHub-hosted CI for this public repository. The target is zero

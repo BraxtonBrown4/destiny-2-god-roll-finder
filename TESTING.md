@@ -59,6 +59,12 @@ The [schema naming check](scripts/checkNames.test.mjs) inspects the migrated SQL
 The Release persistence smoke also opens the production Expo SQLite connection and checks that
 an application setting written before termination can be read after relaunch.
 
+The [Manifest database integration suite](tests/integration/manifestDatabase.integration.test.ts)
+also substitutes only the Expo bridge and builds synthetic databases in a temporary directory. It
+checks refused writes, unchanged bytes and directory contents, invalid and missing files, failure
+when the attachment is writable, and closing. Node's SQLite enables URI filenames itself, so this
+suite cannot show that the iOS build flag works. The native smoke below checks that.
+
 `npm run test:ci` runs Jest noninteractively and measures application source under `src/`. It prints
 coverage and writes `coverage/coverage-summary.json` and `coverage/lcov.info`. The approved 80%
 new-code coverage target and exclusions are tracked in
@@ -188,9 +194,16 @@ npx expo run:ios --configuration Release --no-bundler --device
 4. Once the smoke screen reopens, tap **2. Verify after relaunch** before seeding again. Expect
    `PASS: committed row and file bytes persisted; rollback stayed absent.` The verification reads
    both rows and compares the persisted file byte for byte.
+5. Tap **3. Check read-only Manifest**. Expect
+   `PASS: Manifest read, writes refused, files unchanged, missing file not created.` This step builds
+   a synthetic database, opens it through `ManifestDatabase` and reads a row. It then turns off
+   `query_only`, attempts writes and a journal mode change, and compares the file's MD5 hash and the
+   folder listing with those from before opening. It needs no seed data. Expo Go cannot pass it.
 
 Record the tested commit, Xcode version, simulator model and OS, termination and launch output,
-and screenshots or the exact messages from all three checks. The [hosted three-device Release
+and screenshots or the exact messages from all four checks. The read-only Manifest step first
+passed on [iPhone 17e and iPhone 17 Pro Max simulators](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/52548860603)
+at `fcedafc`. For the earlier steps, the [hosted three-device Release
 matrix](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/actions/runs/49036177544) passed
 using fixture revision `1b2502e` and its dependency delta. This is simulator evidence, not
 physical-device evidence. Keep the temporary Home route and native project changes in the
