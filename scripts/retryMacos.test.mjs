@@ -283,58 +283,174 @@ test('comparison API errors stop recovery without a POST', async () => {
 });
 
 // The policy above depends on the workflows' job names, runner labels and guard steps.
-const workflows = new URL('../.github/workflows/', import.meta.url);
+const github = new URL('../.github/', import.meta.url);
+const workflows = new URL('workflows/', github);
 const readJobs = (file) => {
   const [, source] = readFileSync(new URL(file, workflows), 'utf8').split(/^jobs:\n/m);
   const parts = source.split(/^ {2}([a-z-]+):\n/m).slice(1);
   return Object.fromEntries(
-    parts.flatMap((id, i) => (i % 2 ? [] : [[id, parts[i + 1].replace(/^ *#.*\n/gm, '')]])),
+    parts.flatMap((id, i) => {
+      if (i % 2) return [];
+      const text = parts[i + 1].replace(/^ *#.*\n/gm, '').replace(/ # v[\d.]+$/gm, '');
+      return [[id, { keys: text.match(/^(?: {4}| {6}(?!-))\S.*$/gm), steps: readSteps(text) }]];
+    }),
   );
 };
+// A step is its exact text without comments, so any added key or changed value shows up.
 const readSteps = (job) =>
   job
     .split(/^ {6}- /m)
     .slice(1)
-    .map((step) => {
-      const block = /^ {8}run: \|\n((?: {10}.*\n|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, '');
-      return {
-        name: /^name: (.*)$/m.exec(step)?.[1],
-        run: block ?? /^(?: {8})?run: (.*)$/m.exec(step)?.[1],
-        step,
-      };
-    });
+    .map((step) => step.trimEnd().replace(/^ {8}/gm, ''));
 const validationJobs = readJobs('pr-validation.yml');
 const nativeJobs = readJobs('native-smoke.yml');
-const passes = (job, step, env) => {
-  const { run } = readSteps(job).find(({ name }) => name === step);
-  return spawnSync('/bin/bash', ['-e', '-c', run], { env }).status === 0;
+const named = (name, ...lines) => [`name: ${name}`, ...lines].join('\n');
+const find = (job, name) => {
+  const step = job.steps.find((text) => text.startsWith(`name: ${name}\n`));
+  assert.ok(step, `Missing step: ${name}`);
+  return step;
 };
+const conditional = (job) => job.steps.filter((step) => /^(?:if|continue-on-error):/m.test(step));
+
+// Require the exact lines before the script, then run the script itself.
+const runGate = (job, name, lines, env) => {
+  const step = find(job, name);
+  const start = step.indexOf('\nrun: ');
+  assert.equal(step.slice(0, start), named(name, ...lines));
+  const [first, ...rest] = step.slice(start + '\nrun: '.length).split('\n');
+  assert.ok(
+    rest.every((line) => line === '' || line.startsWith('  ')),
+    `Keys after run: ${name}`,
+  );
+  const script = first === '|' ? rest.join('\n') : first.replace(/^'(.*)'$/, '$1');
+  return spawnSync('/bin/bash', ['-e', '-c', script], { encoding: 'utf8', env });
+};
+const passes = (...args) => runGate(...args).status === 0;
 const results = ['success', 'failure', 'cancelled', 'skipped', ''];
+
+test('job names, order, runners and conditions match the reviewed graph', () => {
+  const keys = (jobs) =>
+    Object.fromEntries(
+      Object.entries(jobs).map(([id, job]) => [id, job.keys.map((line) => line.trim())]),
+    );
+  assert.deepEqual(keys(validationJobs), {
+    linux: ['name: Validation (Linux)', 'runs-on: ubuntu-24.04', 'timeout-minutes: 15', 'steps:'],
+    macos: [
+      'name: macOS checks',
+      'needs: linux',
+      'runs-on: macos-15',
+      'timeout-minutes: 15',
+      'steps:',
+    ],
+    'macos-gate': [
+      'name: Validation (macOS)',
+      'needs: [linux, macos]',
+      'if: always()',
+      'runs-on: ubuntu-24.04',
+      'timeout-minutes: 5',
+      'steps:',
+    ],
+    sonar: [
+      'name: SonarQube quality gate',
+      'needs: macos-gate',
+      'if: always()',
+      'runs-on: ubuntu-24.04',
+      'timeout-minutes: 15',
+      'steps:',
+    ],
+  });
+  assert.deepEqual(keys(nativeJobs), {
+    select: [
+      'runs-on: ubuntu-24.04',
+      'outputs:',
+      'native: ${{ steps.scope.outputs.native }}',
+      'steps:',
+    ],
+    linux: [
+      'needs: select',
+      "if: needs.select.outputs.native == 'true'",
+      'runs-on: ubuntu-24.04',
+      'timeout-minutes: 15',
+      'steps:',
+    ],
+    build: ['needs: linux', 'runs-on: macos-26', 'timeout-minutes: 55', 'steps:'],
+    simulator: ['needs: build', 'runs-on: macos-26', 'timeout-minutes: 160', 'steps:'],
+    gate: [
+      'name: Native smoke (iOS and iPadOS)',
+      'needs: [select, linux, build, simulator]',
+      'if: always()',
+      'runs-on: ubuntu-24.04',
+      'steps:',
+    ],
+  });
+});
 
 test('Validation (macOS) passes only when the Linux and macOS jobs both succeed', () => {
   const gate = validationJobs['macos-gate'];
-  assert.match(
-    gate,
-    /^ {4}name: Validation \(macOS\)\n {4}needs: \[linux, macos\]\n {4}if: always\(\)\n/,
-  );
-  assert.match(
-    gate,
-    /LINUX: \$\{\{ needs\.linux\.result \}\}\n +MACOS: \$\{\{ needs\.macos\.result \}\}/,
-  );
+  assert.equal(gate.steps.length, 1);
+  const lines = [
+    'env:',
+    '  LINUX: ${{ needs.linux.result }}',
+    '  MACOS: ${{ needs.macos.result }}',
+  ];
   for (const LINUX of results)
     for (const MACOS of results)
       assert.equal(
-        passes(gate, 'Require the Linux and macOS jobs', { LINUX, MACOS }),
+        passes(gate, 'Require the Linux and macOS jobs', lines, { LINUX, MACOS }),
         LINUX === 'success' && MACOS === 'success',
         `${LINUX}:${MACOS}`,
       );
 });
 
+test('Sonar runs every step and starts by requiring the macOS gate', () => {
+  const { sonar } = validationJobs;
+  const guard = 'Require successful validation';
+  assert.ok(sonar.steps[0].startsWith(`name: ${guard}\n`));
+  assert.deepEqual(conditional(sonar), []);
+  const lines = ['env:', '  VALIDATION: ${{ needs.macos-gate.result }}'];
+  for (const VALIDATION of results)
+    assert.equal(passes(sonar, guard, lines, { VALIDATION }), VALIDATION === 'success');
+});
+
+test('the simulator job passes only when all three devices succeed', () => {
+  const lines = [
+    'if: always()',
+    'env:',
+    '  RESULTS: ${{ steps.iphone.outcome }} ${{ steps.iphone-max.outcome }} ${{ steps.ipad.outcome }}',
+  ];
+  const all = ['success', 'success', 'success'];
+  for (const [device] of all.entries())
+    for (const result of results) {
+      const RESULTS = all.with(device, result).join(' ');
+      assert.equal(
+        passes(nativeJobs.simulator, 'Require every device', lines, { RESULTS }),
+        result === 'success',
+        RESULTS,
+      );
+    }
+});
+
 test('the native gate passes only for a full run or a complete, selected skip', () => {
-  const { gate } = nativeJobs;
-  assert.match(gate, /needs: \[select, linux, build, simulator\]\n {4}if: always\(\)\n/);
-  for (const id of ['select', 'linux', 'build', 'simulator'])
-    assert.ok(gate.includes(`${id.toUpperCase()}: \${{ needs.${id}.result }}`), id);
+  const { gate, select } = nativeJobs;
+  assert.equal(gate.steps.length, 1);
+  assert.equal(
+    select.steps.at(-1),
+    [
+      'id: scope',
+      'env:',
+      '  BASE: ${{ github.event.pull_request.base.sha }}',
+      '  HEAD_SHA: ${{ github.event.pull_request.head.sha }}',
+      'run: node scripts/selectNative.mjs "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"',
+    ].join('\n'),
+  );
+  const lines = [
+    'env:',
+    '  SELECT: ${{ needs.select.result }}',
+    '  NATIVE: ${{ needs.select.outputs.native }}',
+    '  LINUX: ${{ needs.linux.result }}',
+    '  BUILD: ${{ needs.build.result }}',
+    '  SIMULATOR: ${{ needs.simulator.result }}',
+  ];
   const accepted = [
     ['success', 'true', 'success', 'success', 'success'],
     ['success', 'false', 'skipped', 'skipped', 'skipped'],
@@ -356,74 +472,115 @@ test('the native gate passes only for a full run or a complete, selected skip', 
   for (const [SELECT, NATIVE, LINUX, BUILD, SIMULATOR] of rows) {
     const row = [SELECT, NATIVE, LINUX, BUILD, SIMULATOR].join(':');
     assert.equal(
-      passes(gate, 'Require every selected job', { SELECT, NATIVE, LINUX, BUILD, SIMULATOR }),
+      passes(gate, 'Require every selected job', lines, {
+        SELECT,
+        NATIVE,
+        LINUX,
+        BUILD,
+        SIMULATOR,
+      }),
       accepted.some((values) => values.join(':') === row),
       row,
     );
   }
 });
 
-test('every Mac job waits for Linux and has no condition that could override a failure', () => {
-  const macs = Object.entries({ ...validationJobs, ...nativeJobs })
-    .filter(([, job]) => /^ {4}runs-on: .*macos/m.test(job))
-    .map(([id, job]) => {
-      assert.doesNotMatch(job, /^ {4}if:/m, id);
-      return [id, /^ {4}needs: (.*)$/m.exec(job)?.[1], /^ {4}runs-on: (.*)$/m.exec(job)[1]];
-    });
-  assert.deepEqual(macs, [
-    ['macos', 'linux', 'macos-15'],
-    ['build', 'linux', 'macos-26'],
-    ['simulator', 'build', 'macos-26'],
+const installed = "if: ${{ !cancelled() && steps.install.outcome == 'success' }}";
+const tolerated = "continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}";
+
+test('Validation (Linux) runs exactly the reviewed checks', () => {
+  const { steps } = validationJobs.linux;
+  const start = steps.findIndex((step) => step.startsWith('name: Validate branch'));
+  assert.equal(start, 3);
+  assert.deepEqual(steps.slice(start, -3), [
+    named(
+      'Validate branch and introduced commits',
+      "if: github.event_name == 'pull_request'",
+      'env:',
+      '  BRANCH: ${{ github.head_ref }}',
+      '  BASE: ${{ github.event.pull_request.base.sha }}',
+      '  HEAD_SHA: ${{ github.event.pull_request.head.sha }}',
+      'run: |',
+      '  node scripts/validateGit.mjs branch "$BRANCH"',
+      '  node scripts/validateGit.mjs commits "$BASE" "$HEAD_SHA"',
+    ),
+    named(
+      'Install locked dependencies with strict peer and lifecycle policies',
+      'id: install',
+      'run: npm ci --strict-peer-deps --strict-allow-scripts',
+    ),
+    named(
+      'Verify native dependency compatibility',
+      'run: node scripts/checkNativeDependencies.mjs',
+    ),
+    named('Run Jest and report coverage', 'run: npm run test:ci'),
+    named('Run Node regression tests', 'run: node --test scripts/*.test.mjs'),
+    named('Check types', 'run: npm run typecheck'),
+    named('Lint source', 'run: npm run lint'),
+    named('Verify ESLint rules against fixtures', 'run: node scripts/verify-eslint.cjs'),
+    named('Check formatting', 'run: npm run format:check'),
+    named('Check documentation', 'run: npm run check:docs'),
+    named('Check naming', 'run: npm run check:names'),
+    named('Check architecture', 'run: npm run check:architecture'),
+    named('Check Expo package compatibility', 'run: npm run check:expo'),
+    named('Run pinned Expo Doctor', 'run: npm run check:doctor'),
+    named(
+      'Decide whether audit findings block',
+      'id: audit-policy',
+      installed,
+      'env:',
+      '  EVENT: ${{ github.event_name }}',
+      '  BASE: ${{ github.event.pull_request.base.sha }}',
+      '  HEAD_SHA: ${{ github.event.pull_request.head.sha }}',
+      'run: node scripts/selectAudit.mjs "$EVENT" "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"',
+    ),
+    named('Audit all dependencies', 'id: audit-all', installed, tolerated, 'run: npm audit'),
+    named(
+      'Audit production dependencies',
+      'id: audit-production',
+      installed,
+      tolerated,
+      'run: npm audit --omit=dev',
+    ),
   ]);
-  assert.match(validationJobs.macos, /^ {4}name: macOS checks$/m);
-  assert.match(validationJobs.linux, /^ {4}name: Validation \(Linux\)\n {4}runs-on: ubuntu/);
-  assert.match(validationJobs.sonar, /needs: macos-gate\n {4}if: always\(\)\n/);
-  for (const id of ['linux', 'build', 'simulator', 'select'])
-    assert.doesNotMatch(nativeJobs[id], /^ {4}name:/m, id);
+  // The audits above are the only tolerated failures. The last two steps publish coverage.
+  const rest = [...steps.slice(0, start), ...steps.slice(-2)];
+  for (const step of rest) assert.doesNotMatch(step, /^(?:if|continue-on-error):/m);
 });
 
-test('the native Linux job runs every PR validation command', () => {
-  const commands = (job) =>
-    readSteps(job)
-      .filter(({ run }) => run)
-      .map(({ run }) => run);
-  const extra = ['Report audit findings', 'Bind Jest coverage to the tested revision'];
-  const expected = readSteps(validationJobs.linux)
-    .filter(({ name, run }) => run && !extra.includes(name))
-    .map(({ run }) => run);
-  assert.ok(expected.length > 15);
-  assert.deepEqual(commands(nativeJobs.linux), expected);
+test('the native Linux job repeats every step on the merge revision', () => {
+  const [checkout, ...steps] = nativeJobs.linux.steps;
+  assert.match(
+    checkout,
+    /^uses: actions\/checkout@[a-f0-9]{40}\nwith:\n {2}fetch-depth: 0\n {2}persist-credentials: false$/,
+  );
+  assert.deepEqual(steps, validationJobs.linux.steps.slice(1, -2));
 });
 
-test('only the audits tolerate a failure, and only for an explicit non-blocking decision', () => {
-  for (const { linux } of [validationJobs, nativeJobs]) {
-    const tolerant = readSteps(linux).filter(({ step }) => step.includes('continue-on-error'));
-    assert.deepEqual(
-      tolerant.map(({ run }) => run),
-      ['npm audit', 'npm audit --omit=dev'],
-    );
-    for (const { step } of tolerant)
-      assert.ok(
-        step.includes("continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}\n"),
-      );
-  }
-  for (const id of ['macos', 'macos-gate', 'sonar'])
-    assert.ok(!validationJobs[id].includes('continue-on-error'), id);
-  for (const id of ['select', 'build', 'simulator', 'gate'])
-    assert.ok(!nativeJobs[id].includes('continue-on-error'), id);
+test('the macOS job repeats the platform checks without conditions', () => {
+  const [checkout, ...steps] = validationJobs.macos.steps;
+  assert.match(
+    checkout,
+    /^uses: actions\/checkout@[a-f0-9]{40}\nwith:\n {2}persist-credentials: false$/,
+  );
+  assert.deepEqual(conditional(validationJobs.macos), []);
+  const linux = validationJobs.linux.steps.map((step) => step.replace('\nid: install', ''));
+  assert.deepEqual(steps, [...linux.slice(1, 3), ...linux.slice(4, 8)]);
 });
 
 test('audit findings are always reported, as a warning only when they do not block', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'audit-report-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const { run } = readSteps(validationJobs.linux).find(
-    ({ name }) => name === 'Report audit findings',
-  );
+  const lines = [
+    "if: ${{ !cancelled() && (steps.audit-all.outcome == 'failure' || steps.audit-production.outcome == 'failure') }}",
+    'env:',
+    '  BLOCKING: ${{ steps.audit-policy.outputs.blocking }}',
+  ];
   for (const BLOCKING of ['false', 'true', '']) {
     const GITHUB_STEP_SUMMARY = join(directory, `summary-${BLOCKING}`);
-    const { status, stdout } = spawnSync('/bin/bash', ['-e', '-c', run], {
-      encoding: 'utf8',
-      env: { BLOCKING, GITHUB_STEP_SUMMARY },
+    const { status, stdout } = runGate(validationJobs.linux, 'Report audit findings', lines, {
+      BLOCKING,
+      GITHUB_STEP_SUMMARY,
     });
     assert.equal(status, 0);
     assert.match(stdout, BLOCKING === 'false' ? /^::warning title=/ : /^::error title=/);
@@ -431,9 +588,50 @@ test('audit findings are always reported, as a warning only when they do not blo
   }
 });
 
+test('the daily audit of main runs off the hour and fails on any finding', () => {
+  const file = 'dependency-audit.yml';
+  const source = readFileSync(new URL(file, workflows), 'utf8');
+  const [, minute] = /^ {2}schedule:\n {4}- cron: '(\d+) \d+ \* \* \*'\n/m.exec(source);
+  assert.ok(![0, 30].includes(Number(minute)));
+  assert.match(source, /^permissions:\n {2}contents: read\n\n/m);
+  const { audit, ...others } = readJobs(file);
+  assert.deepEqual(others, {});
+  assert.deepEqual(
+    audit.keys.map((line) => line.trim()),
+    ['name: Audit main', 'runs-on: ubuntu-24.04', 'timeout-minutes: 10', 'steps:'],
+  );
+  const [checkout, node, ...steps] = audit.steps;
+  assert.match(checkout, /\nwith:\n {2}ref: main\n {2}persist-credentials: false$/);
+  assert.equal(node, validationJobs.linux.steps[1]);
+  assert.deepEqual(steps.slice(0, 2), [
+    named('Audit all dependencies', 'run: npm audit'),
+    named('Audit production dependencies', 'if: ${{ !cancelled() }}', 'run: npm audit --omit=dev'),
+  ]);
+  assert.equal(steps.length, 3);
+  assert.match(steps[2], /^name: Report the failed audit\nif: failure\(\)\nrun: \|\n/);
+});
+
+test('Dependabot opens no version updates for either ecosystem', () => {
+  const [, ...updates] = readFileSync(new URL('dependabot.yml', github), 'utf8').split(
+    /^ {2}- package-ecosystem: /m,
+  );
+  assert.deepEqual(
+    updates.map((update) => [
+      update.split('\n', 1)[0],
+      /^ {4}open-pull-requests-limit: (.*)$/m.exec(update)?.[1],
+    ]),
+    [
+      ['npm', '0'],
+      ['github-actions', '0'],
+    ],
+  );
+});
+
 test('each required check comes from exactly one job', () => {
   const names = readdirSync(workflows).flatMap((file) =>
-    Object.values(readJobs(file)).map((job) => /^ {4}name: (.*)$/m.exec(job)?.[1]),
+    Object.values(readJobs(file)).flatMap(({ keys }) =>
+      keys.filter((line) => line.startsWith('    name: ')).map((line) => line.slice(10)),
+    ),
   );
   for (const required of [
     'Validation (Linux)',

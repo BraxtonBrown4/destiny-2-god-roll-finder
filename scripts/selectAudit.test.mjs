@@ -28,8 +28,8 @@ function repository(t) {
     }
     commit();
   };
-  const select = (...revisions) => {
-    const result = spawnSync(process.execPath, [selector, ...revisions], {
+  const run = (...args) => {
+    const result = spawnSync(process.execPath, [selector, ...args], {
       cwd,
       encoding: 'utf8',
       env: { ...process.env, PATH: '/nonexistent' },
@@ -37,9 +37,10 @@ function repository(t) {
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
   };
+  const select = (...revisions) => run('pull_request', ...revisions);
   git('init', '-q', '-b', 'main');
   change('package.json', 'package-lock.json', 'src/app.ts');
-  return { git, commit, change, select };
+  return { git, commit, change, run, select };
 }
 
 test('code, docs and workflow changes report findings without blocking', (t) => {
@@ -117,5 +118,23 @@ test('missing, unknown, unrelated or empty comparisons block', (t) => {
     ['main', 'main'],
   ]) {
     assert.equal(select(...revisions), 'blocking=true\n', JSON.stringify(revisions));
+  }
+});
+
+test('only an exact push event warns without a comparison', (t) => {
+  const { change, run } = repository(t);
+  change('package-lock.json');
+  assert.equal(run('push', '', ''), 'blocking=false\n');
+  assert.equal(run('push', 'HEAD^', 'HEAD'), 'blocking=false\n');
+  change('src/app.ts');
+  for (const args of [
+    [],
+    ['', 'HEAD^', 'HEAD'],
+    ['Push', 'HEAD^', 'HEAD'],
+    ['schedule', 'HEAD^', 'HEAD'],
+    ['pull_request_target', 'HEAD^', 'HEAD'],
+    ['HEAD^', 'HEAD'],
+  ]) {
+    assert.equal(run(...args), 'blocking=true\n', JSON.stringify(args));
   }
 });

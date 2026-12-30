@@ -231,18 +231,19 @@ Open regular PRs; the absence of draft status does not establish review or merge
 A conflict-free diff alone does not establish eligibility.
 
 The Maestro aggregate covers Home, shared UI and native persistence on iPhone 17e, iPhone 17 Pro Max
-and iPad Pro 13-inch (M5). The selector in #128 permits two skip cases for the build
-and simulator jobs. Every changed path must belong to a single category, either
+and iPad Pro 13-inch (M5). The selector in #128 permits two skip cases for the native
+Linux, build and simulator jobs. Every changed path must belong to a single category, either
 recognized documentation or explicitly listed developer ticket helpers and documentation
 checker files. Mixed categories, unknown paths, empty diffs, app changes, workflow edits,
-dependencies, configuration and native test changes run the Linux checks, then the build and all
+dependencies, configuration and native test changes run the native Linux job, then the build and all
 three devices, one after another in [one simulator job](docs/MAESTRO.md#device-evidence). Treat
 both sides of renames as changed. A failed comparison blocks the aggregate. The aggregate itself,
 platform validation, Gitleaks and Sonar must pass even for a permitted skip.
 
-Macs start only after the Linux checks pass. `Validation (macOS)` is a Linux job that always runs
-and passes only when both the Linux job and the `macOS checks` job succeeded, because GitHub counts
-a skipped required job as success. A failed npm audit blocks a PR only under the
+The `macOS checks` job starts only after `Validation (Linux)` passes. The native build starts only
+after a job in its own workflow passes the same steps. Neither waits for Gitleaks or Sonar.
+`Validation (macOS)` is a Linux job that always runs and passes only when `Validation (Linux)` and
+`macOS checks` both succeeded, because GitHub counts a skipped required job as success. A failed npm audit blocks a PR only under the
 [audit policy](docs/DEPENDENCY_AND_SECRET_CHECKS.md#npm-audits).
 
 If the branch falls behind, fetch the latest base and run

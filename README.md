@@ -141,7 +141,7 @@ Jest or the coverage packages.
 The [PR validation workflow](.github/workflows/pr-validation.yml) runs on opening, reopening,
 and pushing commits to a PR targeting `main`. Its stable checks are `Validation (Linux)` on
 `ubuntu-24.04` and `Validation (macOS)`, using standard GitHub-hosted runners that are free for
-this public repository. The `macOS checks` job runs on `macos-15` after Linux passes.
+this public repository. The `macOS checks` job runs on `macos-15` after `Validation (Linux)` passes.
 `Validation (macOS)` always runs on Linux and passes only when both jobs succeeded.
 
 The Linux and Mac jobs use `.nvmrc` and verify the bundled npm version before a strict lockfile

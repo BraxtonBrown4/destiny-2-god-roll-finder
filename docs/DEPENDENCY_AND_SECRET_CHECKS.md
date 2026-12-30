@@ -46,14 +46,14 @@ On December 10, 2026, both commands exited 0 and reported zero vulnerabilities a
 install of the lockfile from main at `d0b681a`.
 
 Both audits keep npm's full output and use npm's default severity threshold.
-[The selector](../scripts/selectAudit.mjs) decides whether a failed audit also fails the PR:
+[The selector](../scripts/selectAudit.mjs) decides whether a failed audit also fails the run:
 
-| Change                                                                     | Failed audit                             |
-| -------------------------------------------------------------------------- | ---------------------------------------- |
-| Any `package.json`, `package-lock.json`, `npm-shrinkwrap.json` or `.npmrc` | Fails the check                          |
-| Changed files unknown, or an empty comparison                              | Fails the check                          |
-| Push to `main`                                                             | Fails the check                          |
-| Anything else                                                              | Warning annotation and job summary entry |
+| Change                                                                     | Failed audit                              |
+| -------------------------------------------------------------------------- | ----------------------------------------- |
+| Any `package.json`, `package-lock.json`, `npm-shrinkwrap.json` or `.npmrc` | Fails the check                           |
+| Unknown event, unknown changed files or an empty comparison                | Fails the check                           |
+| Push to `main`                                                             | Warning; the daily audit fails for `main` |
+| Any other PR                                                               | Warning annotation and job summary entry  |
 
 Both sides of a rename count, and changes that only `main` made do not. The
 [daily audit](../.github/workflows/dependency-audit.yml) checks the lockfile on `main` at 09:37 UTC
@@ -61,10 +61,10 @@ and fails when there are findings. It creates no issues, so watch for GitHub's f
 notification. You can also start it from the Actions tab. GitHub disables scheduled workflows in a
 public repository after 60 days without activity.
 
-Run both commands even if the first fails. For a finding, use the advisory link and affected
-dependency path from npm's report to identify a compatible remediation, then rerun the audits and
-applicable tests. An audit registry error counts as a failed audit. Do not force a downgrade, mute
-advisories, or use `npm audit fix --force`.
+`npm run validate` still fails on any advisory. Run both commands even if the first fails. For a
+finding, use the advisory link and affected dependency path from npm's report to identify a
+compatible remediation, then rerun the audits and applicable tests. An audit registry error counts
+as a failed audit. Do not force a downgrade, mute advisories, or use `npm audit fix --force`.
 
 ## Dependabot
 

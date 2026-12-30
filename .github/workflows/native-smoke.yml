@@ -29,7 +29,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/selectNative.mjs "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
-  # Repeats the PR validation commands on the revision that the Mac would build.
+  # Repeats the Validation (Linux) steps on the merge revision that the Mac would build.
   linux:
     needs: select
     if: needs.select.outputs.native == 'true'
@@ -57,6 +57,7 @@ jobs:
             exit 1
           fi
       - name: Validate branch and introduced commits
+        if: github.event_name == 'pull_request'
         env:
           BRANCH: ${{ github.head_ref }}
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -96,19 +97,35 @@ jobs:
         id: audit-policy
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
+          EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/selectAudit.mjs "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+        run: node scripts/selectAudit.mjs "$EVENT" "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
       - name: Audit all dependencies
+        id: audit-all
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}
         run: npm audit
       - name: Audit production dependencies
+        id: audit-production
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}
         run: npm audit --omit=dev
+      - name: Report audit findings
+        if: ${{ !cancelled() && (steps.audit-all.outcome == 'failure' || steps.audit-production.outcome == 'failure') }}
+        env:
+          BLOCKING: ${{ steps.audit-policy.outputs.blocking }}
+        run: |
+          message='npm audit found advisories or could not finish. Open the audit steps for details.'
+          level=error
+          if [[ "$BLOCKING" == false ]]; then
+            level=warning
+            message="$message This does not block the run. See docs/DEPENDENCY_AND_SECRET_CHECKS.md."
+          fi
+          echo "::$level title=npm audit::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
 
-  # Skipped unless the Linux checks ran and passed.
+  # Skipped unless the linux job ran and passed.
   build:
     needs: linux
     runs-on: macos-26

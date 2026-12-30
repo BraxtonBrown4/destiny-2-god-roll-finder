@@ -22,7 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Analyze the PR head and its LCOV against the complete Git history.
+          # Linux tests the PR head, which Sonar analyzes with its LCOV and the complete history.
+          # The Mac tests the merge revision, as GitHub checks out by default.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
@@ -83,9 +84,10 @@ jobs:
         id: audit-policy
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
+          EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/selectAudit.mjs "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+        run: node scripts/selectAudit.mjs "$EVENT" "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
       - name: Audit all dependencies
         id: audit-all
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -105,7 +107,7 @@ jobs:
           level=error
           if [[ "$BLOCKING" == false ]]; then
             level=warning
-            message="$message This does not block the pull request, because it changes no npm files."
+            message="$message This does not block the run. See docs/DEPENDENCY_AND_SECRET_CHECKS.md."
           fi
           echo "::$level title=npm audit::$message"
           echo "$message" >> "$GITHUB_STEP_SUMMARY"

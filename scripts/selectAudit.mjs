@@ -3,9 +3,11 @@ import { posix } from 'node:path';
 
 const npmFiles = new Set(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', '.npmrc']);
 
-// Main pushes pass no revisions. Anything but a readable, nonempty comparison blocks.
-function blockingReason(base, head) {
-  if (!base || !head) return 'there is no pull request to compare';
+// The daily audit fails for main, so pushes only warn. Any other unknown case blocks.
+function blockingReason(event, base, head) {
+  if (event === 'push') return;
+  if (event !== 'pull_request') return 'the event is not a push or pull request';
+  if (!base || !head) return 'a revision is missing';
   let files;
   try {
     // Use both sides of renames and include deletions.
@@ -25,6 +27,8 @@ function blockingReason(base, head) {
 
 const reason = blockingReason(...process.argv.slice(2));
 process.stderr.write(
-  reason ? `Audit findings block: ${reason}.\n` : 'Audit findings warn: no npm files changed.\n',
+  reason
+    ? `Audit findings block: ${reason}.\n`
+    : 'Audit findings warn: this is a push, or no npm files changed.\n',
 );
 process.stdout.write(`blocking=${Boolean(reason)}\n`);

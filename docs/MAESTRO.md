@@ -25,7 +25,7 @@ workflows or native tests, deleting app files, unknown paths and empty diffs all
 the build and all three devices. Both sides of renames count. A failed diff blocks the gate.
 Other CI checks still run.
 
-Before any Mac starts, a Linux job repeats every Linux validation command on the merge revision
+Before any Mac starts, a Linux job repeats every `Validation (Linux)` check on the merge revision
 that the Mac would build. It adds about 90 seconds. A failure there skips both Mac jobs and fails
 the gate. Branch protection still requires the separate `Validation (Linux)` check.
 
