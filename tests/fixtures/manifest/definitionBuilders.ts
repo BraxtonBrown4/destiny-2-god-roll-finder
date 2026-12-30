@@ -27,7 +27,7 @@ export interface PlugOptions extends DisplayOptions {
 }
 
 export interface PlugSetEntry {
-  readonly plug: BungieHash;
+  readonly plug?: BungieHash;
   readonly canRoll?: boolean;
 }
 
@@ -37,6 +37,14 @@ export interface SocketOptions {
   readonly reusable?: readonly BungieHash[];
   readonly reusableSet?: BungieHash;
   readonly randomizedSet?: BungieHash;
+  /** Unusable values that replace the raw fields of the same name. */
+  readonly damage?: Readonly<Record<string, unknown>>;
+}
+
+export interface StatGroupEntry {
+  readonly stat?: BungieHash;
+  readonly maximum?: number;
+  readonly isNumeric?: boolean;
 }
 
 export interface WeaponOptions extends DisplayOptions {
@@ -98,10 +106,14 @@ export function plugSetDefinition(hash: BungieHash, entries: readonly PlugSetEnt
 
 export function statGroupDefinition(
   hash: BungieHash,
-  stats: readonly { readonly stat: BungieHash; readonly maximum?: number }[],
+  stats: readonly StatGroupEntry[],
 ): FixtureRow {
   return definition('DestinyStatGroupDefinition', hash, {
-    scaledStats: stats.map(({ stat, maximum }) => ({ statHash: stat, maximumValue: maximum })),
+    scaledStats: stats.map(({ stat, maximum, isNumeric }) => ({
+      statHash: stat,
+      maximumValue: maximum,
+      displayAsNumeric: isNumeric,
+    })),
   });
 }
 
@@ -112,6 +124,7 @@ function socketEntry(socket: SocketOptions | null) {
       reusablePlugItems: socket.reusable?.map((plugItemHash) => ({ plugItemHash })),
       reusablePlugSetHash: socket.reusableSet,
       randomizedPlugSetHash: socket.randomizedSet,
+      ...socket.damage,
     }
   );
 }

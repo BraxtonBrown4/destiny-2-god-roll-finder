@@ -1,16 +1,12 @@
 import {
   AMMO_TYPES,
-  EMPTY_CATALYST_CATEGORY,
-  SOCKET_ROLE_CATEGORIES,
-  TRAIT_VARIANTS,
   WEAPON_ELEMENTS,
+  WEAPON_ITEM_TYPE,
   WEAPON_RARITIES,
   WEAPON_SLOTS,
   WEAPON_TYPES,
-  type DefinitionTable,
 } from '../../../src/constants/manifestSchema';
 import type {
-  Lookup,
   WeaponCatalyst,
   WeaponIdentity,
   WeaponPlug,
@@ -18,19 +14,24 @@ import type {
 } from '../../../src/repositories/weaponModels';
 import type { BungieHash } from '../../../src/utils/bungieHash';
 import {
-  displayDefinition,
+  definition,
   fixtureHash,
-  plugDefinition,
-  plugSetDefinition,
-  statGroupDefinition,
   weaponDefinition,
   type FixtureRow,
   type SocketOptions,
 } from './definitionBuilders';
+import {
+  ABSENT_PLUG,
+  HASHES,
+  ITEMS,
+  PLUGS,
+  SHARED_ROWS,
+  malformedRow,
+  type PlugFacts,
+} from './sharedDefinitions';
 
-// Every name, path and hash is invented, except the enum values, category strings and slot hashes
-// that come from src/constants/manifestSchema.ts. Expected results are written by hand from the
-// contracts in src/repositories/weaponModels.ts. Never generate or correct them with a mapper.
+// Expected results are written by hand from the contracts in src/repositories/weaponModels.ts.
+// Never generate or correct them with a mapper.
 
 /** Which normal and enhanced plugs belong together in one trait socket. */
 export interface ExpectedVariants {
@@ -52,42 +53,16 @@ export interface ExpectedRoll {
 }
 
 export interface WeaponScenario {
+  /** The weapon's own definition. Everything after it is the expected result. */
+  readonly row: FixtureRow;
   readonly identity: WeaponIdentity;
-  readonly sockets: readonly WeaponSocket[];
+  /** Null when reading the sockets must report `malformed`. */
+  readonly sockets: readonly WeaponSocket[] | null;
   /** One entry for each trait socket. */
   readonly variants: readonly ExpectedVariants[];
   readonly catalysts: readonly WeaponCatalyst[];
   readonly rolls: readonly ExpectedRoll[];
 }
-
-type PlugFacts = Omit<WeaponPlug, 'source' | 'canCurrentlyRoll'>;
-
-const ITEMS = 'DestinyInventoryItemDefinition';
-
-// Hashes above 2,147,483,647 have negative row ids.
-const HASHES = {
-  statAsh: fixtureHash(1_000_101),
-  statBay: fixtureHash(4_000_000_102),
-  statCork: fixtureHash(1_000_103),
-  statHidden: fixtureHash(1_000_104),
-  statUndefined: fixtureHash(4_000_000_105),
-  statGroup: fixtureHash(4_000_000_111),
-  malformedStatGroup: fixtureHash(1_000_112),
-  arc: fixtureHash(4_000_000_121),
-  void: fixtureHash(1_000_122),
-  season: fixtureHash(4_000_000_131),
-  catalystEffect: fixtureHash(4_000_000_141),
-  absentEffect: fixtureHash(1_000_142),
-  firstTraits: fixtureHash(4_000_000_201),
-  secondTraits: fixtureHash(1_000_202),
-  mixedTraits: fixtureHash(4_000_000_203),
-  ambiguousTraits: fixtureHash(1_000_204),
-  catalysts: fixtureHash(4_000_000_205),
-  absentCatalysts: fixtureHash(1_000_206),
-  malformedSet: fixtureHash(4_000_000_207),
-  absentSet: fixtureHash(1_000_208),
-  absentPlug: fixtureHash(4_000_000_209),
-} as const;
 
 /** The weapon hash of each scenario. */
 export const WEAPON_HASHES = {
@@ -104,89 +79,17 @@ export const WEAPON_HASHES = {
   unusableEarlierSocket: fixtureHash(4_000_001_011),
   incompleteEarlierSocket: fixtureHash(1_001_012),
   mixedEarlierSocket: fixtureHash(4_000_001_013),
+  unrecognizedIncompleteSocket: fixtureHash(1_001_014),
+  unrecognizedUnusableSocket: fixtureHash(4_000_001_015),
+  emptyCategorySocket: fixtureHash(1_001_016),
+  damagedStats: fixtureHash(4_000_001_017),
+  wrongTypes: fixtureHash(1_001_018),
+  initialOutsidePool: fixtureHash(4_000_001_019),
+  damagedSources: fixtureHash(1_001_020),
+  combinedSources: fixtureHash(4_000_001_021),
 } as const;
 
 export type WeaponScenarioName = keyof typeof WEAPON_HASHES;
-
-function plugFacts(
-  hash: number,
-  name: string,
-  typeLabel: string,
-  tierType: number,
-  categoryIdentifier: string,
-): PlugFacts {
-  return {
-    hash: fixtureHash(hash),
-    name,
-    // The hash keeps descriptions and icons of plugs with the same name distinguishable.
-    description: `Invented description ${hash}.`,
-    iconPath: `/synthetic/plug-${hash}.png`,
-    typeLabel,
-    tierType,
-    categoryIdentifier,
-    isDummy: false,
-  };
-}
-
-function trait(hash: number, name: string, variant: keyof typeof TRAIT_VARIANTS = 'normal') {
-  const { typeLabel, tierType } = TRAIT_VARIANTS[variant];
-  return plugFacts(hash, name, typeLabel, tierType, SOCKET_ROLE_CATEGORIES.trait[0]);
-}
-
-function part(hash: number, name: string, categoryIdentifier: string) {
-  return plugFacts(hash, name, 'Test Part', 2, categoryIdentifier);
-}
-
-const PLUGS = {
-  frame: part(1_002_001, 'Test Frame Amber', 'intrinsics'),
-  exoticFrame: part(4_000_002_002, 'Test Frame Beryl', 'intrinsics'),
-  barrel: part(1_002_003, 'Test Barrel Cobalt', 'barrels'),
-  otherBarrel: part(4_000_002_004, 'Test Barrel Dune', 'barrels'),
-  magazine: part(1_002_005, 'Test Magazine Ember', 'magazines'),
-  battery: part(4_000_002_006, 'Test Battery Flint', 'batteries'),
-  blade: part(1_002_007, 'Test Blade Garnet', 'blades'),
-  guard: part(4_000_002_008, 'Test Guard Hazel', 'guards'),
-  origin: part(1_002_009, 'Test Origin Indigo', 'origins'),
-  ornament: part(4_000_002_010, 'Test Ornament Jade', 'test_unrecognized_category'),
-  alder: trait(1_003_001, 'Test Perk Alder'),
-  alderEnhanced: trait(4_000_003_002, 'Test Perk Alder', 'enhanced'),
-  birch: trait(4_000_003_003, 'Test Perk Birch'),
-  cedar: trait(1_003_004, 'Test Perk Cedar'),
-  cedarEnhanced: trait(4_000_003_005, 'Test Perk Cedar', 'enhanced'),
-  dogwood: trait(4_000_003_006, 'Test Perk Dogwood'),
-  elm: trait(1_003_007, 'Test Perk Elm'),
-  firOne: trait(1_003_008, 'Test Perk Fir'),
-  firTwo: trait(4_000_003_009, 'Test Perk Fir'),
-  gorseOne: trait(1_003_010, 'Test Perk Gorse'),
-  gorseTwo: trait(4_000_003_011, 'Test Perk Gorse'),
-  gorseEnhanced: trait(4_000_003_012, 'Test Perk Gorse', 'enhanced'),
-  hollyEnhanced: trait(1_003_013, 'Test Perk Holly', 'enhanced'),
-  // The label says normal and the tier says enhanced, so the variant is unclear.
-  hollyUnclear: { ...trait(4_000_003_014, 'Test Perk Holly'), tierType: 3 },
-  exoticTrait: trait(1_003_015, 'Test Perk Ivy'),
-  emptyCatalyst: {
-    ...part(1_004_001, 'Test Empty Catalyst Socket', EMPTY_CATALYST_CATEGORY),
-    isDummy: true,
-  },
-  catalyst: part(4_000_004_002, 'Test Catalyst Kelp', 'test_catalyst_category'),
-} satisfies Record<string, PlugFacts>;
-
-function plugRow(facts: PlugFacts, perks?: readonly BungieHash[]): FixtureRow {
-  return plugDefinition(facts.hash, {
-    name: facts.name ?? undefined,
-    description: facts.description ?? undefined,
-    icon: facts.iconPath ?? undefined,
-    typeLabel: facts.typeLabel ?? undefined,
-    tierType: facts.tierType ?? undefined,
-    category: facts.categoryIdentifier ?? undefined,
-    isDummy: facts.isDummy ?? undefined,
-    perks,
-  });
-}
-
-function malformed(table: DefinitionTable, hash: BungieHash, content: string | null): FixtureRow {
-  return { table, hash, content };
-}
 
 const RIFLE = { subType: WEAPON_TYPES.autoRifle, label: 'Test Auto Rifle' };
 const SWORD = { subType: WEAPON_TYPES.sword, label: 'Test Sword' };
@@ -194,278 +97,6 @@ const LEGENDARY = { tierType: WEAPON_RARITIES.legendary, label: 'Test Legendary'
 const EXOTIC = { tierType: WEAPON_RARITIES.exotic, label: 'Test Exotic' };
 const ARC = { value: WEAPON_ELEMENTS.arc, definition: HASHES.arc };
 const VOID = { value: WEAPON_ELEMENTS.void, definition: HASHES.void };
-
-const SHARED_ROWS: readonly FixtureRow[] = [
-  displayDefinition('DestinyStatDefinition', HASHES.statAsh, { name: 'Test Stat Ash' }),
-  displayDefinition('DestinyStatDefinition', HASHES.statBay, { name: 'Test Stat Bay' }),
-  displayDefinition('DestinyStatDefinition', HASHES.statCork, { name: 'Test Stat Cork' }),
-  displayDefinition('DestinyStatDefinition', HASHES.statHidden, { name: 'Test Stat Hidden' }),
-  statGroupDefinition(HASHES.statGroup, [
-    { stat: HASHES.statBay, maximum: 100 },
-    { stat: HASHES.statAsh, maximum: 80 },
-    { stat: HASHES.statCork },
-  ]),
-  malformed('DestinyStatGroupDefinition', HASHES.malformedStatGroup, '{"scaledStats":['),
-  displayDefinition('DestinyDamageTypeDefinition', HASHES.arc, { name: 'Test Arc' }),
-  displayDefinition('DestinyDamageTypeDefinition', HASHES.void, { name: 'Test Void' }),
-  displayDefinition('DestinyEquipmentSlotDefinition', fixtureHash(WEAPON_SLOTS.kinetic), {
-    name: 'Test Kinetic Slot',
-  }),
-  displayDefinition('DestinyEquipmentSlotDefinition', fixtureHash(WEAPON_SLOTS.energy), {
-    name: 'Test Energy Slot',
-  }),
-  displayDefinition('DestinySandboxPerkDefinition', HASHES.catalystEffect, {
-    name: 'Test Effect Lichen',
-    description: 'Invented effect text.',
-    icon: '/synthetic/effect.png',
-  }),
-  ...Object.values(PLUGS)
-    .filter((facts) => facts !== PLUGS.catalyst)
-    .map((facts) => plugRow(facts)),
-  plugRow(PLUGS.catalyst, [HASHES.catalystEffect, HASHES.absentEffect]),
-  // Alder is listed twice and can still roll. Elm can no longer roll. Birch does not say.
-  plugSetDefinition(HASHES.firstTraits, [
-    { plug: PLUGS.alder.hash, canRoll: false },
-    { plug: PLUGS.birch.hash },
-    { plug: PLUGS.alder.hash, canRoll: true },
-    { plug: PLUGS.elm.hash, canRoll: false },
-  ]),
-  plugSetDefinition(HASHES.secondTraits, [
-    { plug: PLUGS.cedar.hash, canRoll: true },
-    { plug: PLUGS.dogwood.hash, canRoll: true },
-  ]),
-  plugSetDefinition(HASHES.mixedTraits, [
-    { plug: PLUGS.alder.hash, canRoll: true },
-    { plug: PLUGS.birch.hash, canRoll: true },
-    { plug: PLUGS.alderEnhanced.hash, canRoll: true },
-  ]),
-  plugSetDefinition(HASHES.ambiguousTraits, [
-    { plug: PLUGS.firOne.hash, canRoll: true },
-    { plug: PLUGS.firTwo.hash, canRoll: true },
-    { plug: PLUGS.gorseOne.hash, canRoll: true },
-    { plug: PLUGS.gorseTwo.hash, canRoll: true },
-    { plug: PLUGS.gorseEnhanced.hash, canRoll: true },
-  ]),
-  plugSetDefinition(HASHES.catalysts, [
-    { plug: PLUGS.emptyCatalyst.hash, canRoll: true },
-    { plug: PLUGS.catalyst.hash, canRoll: true },
-  ]),
-  plugSetDefinition(HASHES.absentCatalysts, [
-    { plug: PLUGS.emptyCatalyst.hash },
-    { plug: HASHES.absentPlug },
-  ]),
-  malformed('DestinyPlugSetDefinition', HASHES.malformedSet, '[]'),
-];
-
-/** A weapon whose first socket is in doubt, followed by one Alder and one Dogwood trait socket. */
-function doubtfulColumnsRow(hash: BungieHash, firstSocket: SocketOptions) {
-  return weaponDefinition(hash, {
-    name: 'Test Sextant',
-    sockets: [firstSocket, { initial: PLUGS.alder.hash }, { initial: PLUGS.dogwood.hash }],
-  });
-}
-
-const WEAPON_ROWS: readonly FixtureRow[] = [
-  doubtfulColumnsRow(WEAPON_HASHES.unusableEarlierSocket, { initial: HASHES.absentPlug }),
-  doubtfulColumnsRow(WEAPON_HASHES.incompleteEarlierSocket, { randomizedSet: HASHES.absentSet }),
-  doubtfulColumnsRow(WEAPON_HASHES.mixedEarlierSocket, {
-    reusable: [PLUGS.cedar.hash, PLUGS.barrel.hash],
-  }),
-  weaponDefinition(WEAPON_HASHES.originalRelease, {
-    name: 'Test Lantern',
-    icon: '/synthetic/lantern-original.png',
-    type: RIFLE,
-    ammoType: AMMO_TYPES.primary,
-    slot: WEAPON_SLOTS.energy,
-    element: ARC,
-    rarity: LEGENDARY,
-    statGroup: HASHES.statGroup,
-    // Hidden is not in the stat group, so it does not apply. Cork applies but has no value.
-    stats: [
-      { stat: HASHES.statAsh, value: 35 },
-      { stat: HASHES.statHidden, value: 5 },
-      { stat: HASHES.statBay, value: 0 },
-    ],
-    sockets: [
-      { initial: PLUGS.frame.hash },
-      { initial: PLUGS.alder.hash },
-      { initial: PLUGS.dogwood.hash },
-    ],
-  }),
-  weaponDefinition(WEAPON_HASHES.reissue, {
-    name: 'Test Lantern',
-    icon: '/synthetic/lantern-reissue.png',
-    type: RIFLE,
-    ammoType: AMMO_TYPES.primary,
-    slot: WEAPON_SLOTS.energy,
-    element: ARC,
-    rarity: LEGENDARY,
-    watermark: '/synthetic/watermark.png',
-    season: HASHES.season,
-    statGroup: HASHES.statGroup,
-    stats: [
-      { stat: HASHES.statAsh, value: 40 },
-      { stat: HASHES.statBay, value: 70 },
-      { stat: HASHES.statCork, value: 12 },
-    ],
-    sockets: [
-      { initial: PLUGS.frame.hash },
-      { initial: PLUGS.barrel.hash, reusable: [PLUGS.otherBarrel.hash, PLUGS.barrel.hash] },
-      { initial: 0, reusable: [PLUGS.magazine.hash] },
-      { initial: PLUGS.birch.hash, randomizedSet: HASHES.firstTraits },
-      { initial: PLUGS.cedar.hash, randomizedSet: HASHES.secondTraits },
-      { initial: PLUGS.origin.hash },
-    ],
-  }),
-  weaponDefinition(WEAPON_HASHES.enhanced, {
-    name: 'Test Compass',
-    icon: '/synthetic/compass.png',
-    type: { subType: WEAPON_TYPES.fusionRifle, label: 'Test Fusion Rifle' },
-    ammoType: AMMO_TYPES.special,
-    slot: WEAPON_SLOTS.energy,
-    element: VOID,
-    rarity: LEGENDARY,
-    statGroup: HASHES.statGroup,
-    stats: [],
-    // Column 2 offers enhanced Cedar without a normal version.
-    sockets: [
-      { initial: PLUGS.frame.hash },
-      { initial: PLUGS.battery.hash },
-      { randomizedSet: HASHES.mixedTraits },
-      { reusable: [PLUGS.cedarEnhanced.hash, PLUGS.dogwood.hash] },
-    ],
-  }),
-  weaponDefinition(WEAPON_HASHES.sameNamePerks, {
-    name: 'Test Beacon',
-    icon: '/synthetic/beacon.png',
-    type: RIFLE,
-    ammoType: AMMO_TYPES.primary,
-    slot: WEAPON_SLOTS.kinetic,
-    element: { value: WEAPON_ELEMENTS.kinetic, definition: HASHES.arc },
-    rarity: { tierType: WEAPON_RARITIES.rare, label: 'Test Rare' },
-    statGroup: HASHES.statGroup,
-    stats: [],
-    // Normal Alder and enhanced Alder sit in different sockets, so they are not linked.
-    sockets: [
-      { initial: PLUGS.frame.hash },
-      { randomizedSet: HASHES.ambiguousTraits },
-      { reusable: [PLUGS.hollyEnhanced.hash, PLUGS.hollyUnclear.hash, PLUGS.alder.hash] },
-      { reusable: [PLUGS.alderEnhanced.hash] },
-    ],
-  }),
-  weaponDefinition(WEAPON_HASHES.exoticWithCatalyst, {
-    name: 'Test Meridian',
-    icon: '/synthetic/meridian.png',
-    type: RIFLE,
-    ammoType: AMMO_TYPES.primary,
-    slot: WEAPON_SLOTS.energy,
-    element: VOID,
-    rarity: EXOTIC,
-    statGroup: HASHES.statGroup,
-    stats: [],
-    sockets: [
-      { initial: PLUGS.exoticFrame.hash },
-      { initial: PLUGS.exoticTrait.hash },
-      { initial: PLUGS.emptyCatalyst.hash, reusableSet: HASHES.catalysts },
-    ],
-  }),
-  weaponDefinition(WEAPON_HASHES.exoticWithoutCatalyst, {
-    name: 'Test Solstice',
-    icon: '/synthetic/solstice.png',
-    type: SWORD,
-    ammoType: AMMO_TYPES.heavy,
-    slot: WEAPON_SLOTS.energy,
-    element: ARC,
-    rarity: EXOTIC,
-    statGroup: HASHES.statGroup,
-    stats: [],
-    // The second socket holds only the placeholder.
-    sockets: [{ initial: PLUGS.exoticFrame.hash }, { initial: PLUGS.emptyCatalyst.hash }],
-  }),
-  weaponDefinition(WEAPON_HASHES.exoticMissingCatalyst, {
-    name: 'Test Equinox',
-    icon: '/synthetic/equinox.png',
-    type: RIFLE,
-    ammoType: AMMO_TYPES.special,
-    slot: WEAPON_SLOTS.energy,
-    element: ARC,
-    rarity: EXOTIC,
-    statGroup: HASHES.statGroup,
-    stats: [],
-    sockets: [{ reusableSet: HASHES.absentCatalysts }],
-  }),
-  weaponDefinition(WEAPON_HASHES.unusual, {
-    name: 'Test Pendulum',
-    icon: '/synthetic/pendulum.png',
-    type: { subType: 99, label: 'Test Future Weapon' },
-    ammoType: 9,
-    slot: 1_000_199,
-    element: { value: 98, definition: HASHES.arc },
-    rarity: { tierType: 97, label: 'Test Future Rarity' },
-    statGroup: HASHES.statGroup,
-    stats: [],
-    // The fourth socket mixes two known roles. No earlier socket can be a trait socket, so the trait
-    // columns stay numbered.
-    sockets: [
-      { initial: PLUGS.blade.hash },
-      { initial: PLUGS.guard.hash },
-      { initial: PLUGS.ornament.hash },
-      { reusable: [PLUGS.barrel.hash, PLUGS.magazine.hash] },
-      { initial: PLUGS.alder.hash },
-      { initial: 0 },
-      { initial: PLUGS.dogwood.hash },
-    ],
-  }),
-  weaponDefinition(WEAPON_HASHES.missingData, {}),
-  weaponDefinition(WEAPON_HASHES.brokenReferences, {
-    name: '',
-    type: RIFLE,
-    ammoType: AMMO_TYPES.heavy,
-    slot: WEAPON_SLOTS.power,
-    element: { value: WEAPON_ELEMENTS.strand, definition: HASHES.absentPlug },
-    rarity: LEGENDARY,
-    statGroup: HASHES.malformedStatGroup,
-    stats: [{ stat: HASHES.statAsh, value: 50 }],
-    sockets: [
-      { initial: PLUGS.alder.hash, randomizedSet: HASHES.absentSet },
-      null,
-      { initial: PLUGS.barrel.hash, reusableSet: HASHES.malformedSet },
-      { initial: HASHES.absentPlug },
-      { initial: 0 },
-      { reusable: [HASHES.absentPlug, PLUGS.dogwood.hash] },
-    ],
-  }),
-];
-
-/** Rows that a lookup must report as malformed, next to a valid row with the same shape. */
-const LOOKUP_ROWS: readonly FixtureRow[] = [
-  malformed(ITEMS, fixtureHash(1_005_001), null),
-  malformed(ITEMS, fixtureHash(4_000_005_002), ''),
-  malformed(ITEMS, fixtureHash(1_005_003), '{"hash":1005003'),
-  malformed(ITEMS, fixtureHash(4_000_005_004), '[]'),
-  malformed(ITEMS, fixtureHash(1_005_005), '{"hash":1005006}'),
-  malformed(ITEMS, fixtureHash(4_000_005_006), '{"hash":-294962290}'),
-  malformed(ITEMS, fixtureHash(4_000_005_007), '{"hash":4000005007}'),
-];
-
-/** Every row of the standard synthetic Manifest. */
-export const MANIFEST_ROWS: readonly FixtureRow[] = [
-  ...SHARED_ROWS,
-  ...WEAPON_ROWS,
-  ...LOOKUP_ROWS,
-];
-
-/** The expected lookup status of each hash in the item table. */
-export const EXPECTED_LOOKUPS: ReadonlyMap<BungieHash, Lookup<unknown>['status']> = new Map([
-  [fixtureHash(1_005_001), 'malformed'],
-  [fixtureHash(4_000_005_002), 'malformed'],
-  [fixtureHash(1_005_003), 'malformed'],
-  [fixtureHash(4_000_005_004), 'malformed'],
-  [fixtureHash(1_005_005), 'malformed'],
-  [fixtureHash(4_000_005_006), 'malformed'],
-  [fixtureHash(4_000_005_007), 'found'],
-  [HASHES.absentPlug, 'missing'],
-]);
 
 function expectPlug(
   facts: PlugFacts,
@@ -475,16 +106,10 @@ function expectPlug(
   return { ...facts, source, canCurrentlyRoll };
 }
 
-const ABSENT_PLUG: PlugFacts = {
-  hash: HASHES.absentPlug,
-  name: null,
-  description: null,
-  iconPath: null,
-  typeLabel: null,
-  tierType: null,
-  categoryIdentifier: null,
-  isDummy: null,
-};
+/** A plug that is not linked to another variant. */
+function single(hash: BungieHash, isEnhanced: boolean | null = false) {
+  return [{ hash, isEnhanced }];
+}
 
 function expectSocket(
   index: number,
@@ -514,46 +139,83 @@ const NO_VERSION = { watermarkPath: null, seasonHash: null };
 
 function expectStats(bay: number | null, ash: number | null, cork: number | null) {
   return [
-    { hash: HASHES.statBay, name: 'Test Stat Bay', value: bay, maximum: 100 },
-    { hash: HASHES.statAsh, name: 'Test Stat Ash', value: ash, maximum: 80 },
-    { hash: HASHES.statCork, name: 'Test Stat Cork', value: cork, maximum: null },
+    { hash: HASHES.statBay, name: 'Test Stat Bay', value: bay, maximum: 100, isNumeric: false },
+    { hash: HASHES.statAsh, name: 'Test Stat Ash', value: ash, maximum: 80, isNumeric: true },
+    { hash: HASHES.statCork, name: 'Test Stat Cork', value: cork, maximum: null, isNumeric: null },
   ];
 }
 
 const NO_STAT_VALUES = expectStats(null, null, null);
 
-/** The trait sockets keep their role, but no column is claimed and no roll is confirmed. */
-function expectDoubtfulColumns(hash: BungieHash, firstSocket: WeaponSocket): WeaponScenario {
+/** The identity of a weapon that has only a hash and perhaps a name. */
+function bareIdentity(hash: BungieHash, name: string | null): WeaponIdentity {
   return {
-    identity: {
-      hash,
+    hash,
+    name,
+    type: NOTHING,
+    ammo: NOTHING,
+    slot: NOTHING,
+    element: NOTHING,
+    rarity: NOTHING,
+    version: NO_VERSION,
+    thumbnailPath: null,
+    stats: null,
+  };
+}
+
+/**
+ * A weapon whose first socket might be a trait socket, followed by Alder and Dogwood. The trait
+ * sockets keep their role, but no column is claimed and no roll is confirmed.
+ */
+function doubtfulColumns(
+  hash: BungieHash,
+  firstSocket: SocketOptions,
+  expectedSocket: WeaponSocket,
+): WeaponScenario {
+  return {
+    row: weaponDefinition(hash, {
       name: 'Test Sextant',
-      type: NOTHING,
-      ammo: NOTHING,
-      slot: NOTHING,
-      element: NOTHING,
-      rarity: NOTHING,
-      version: NO_VERSION,
-      thumbnailPath: null,
-      stats: null,
-    },
+      sockets: [firstSocket, { initial: PLUGS.alder.hash }, { initial: PLUGS.dogwood.hash }],
+    }),
+    identity: bareIdentity(hash, 'Test Sextant'),
     sockets: [
-      firstSocket,
+      expectedSocket,
       expectSocket(1, 'trait', [expectPlug(PLUGS.alder, 'initial')]),
       expectSocket(2, 'trait', [expectPlug(PLUGS.dogwood, 'initial')]),
     ],
     variants: [
-      { socketIndex: 1, groups: [[{ hash: PLUGS.alder.hash, isEnhanced: false }]] },
-      { socketIndex: 2, groups: [[{ hash: PLUGS.dogwood.hash, isEnhanced: false }]] },
+      { socketIndex: 1, groups: [single(PLUGS.alder.hash)] },
+      { socketIndex: 2, groups: [single(PLUGS.dogwood.hash)] },
     ],
     catalysts: [],
     rolls: [{ first: PLUGS.alder.hash, second: PLUGS.dogwood.hash, isValid: false }],
   };
 }
 
-/** The expected mapping of every weapon in the standard synthetic Manifest. */
+/** Every weapon in the standard synthetic Manifest, with the result expected from the mappers. */
 export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenario>> = {
   originalRelease: {
+    row: weaponDefinition(WEAPON_HASHES.originalRelease, {
+      name: 'Test Lantern',
+      icon: '/synthetic/lantern-original.png',
+      type: RIFLE,
+      ammoType: AMMO_TYPES.primary,
+      slot: WEAPON_SLOTS.energy,
+      element: ARC,
+      rarity: LEGENDARY,
+      statGroup: HASHES.statGroup,
+      // Hidden is not in the stat group, so it does not apply. Cork applies but has no value.
+      stats: [
+        { stat: HASHES.statAsh, value: 35 },
+        { stat: HASHES.statHidden, value: 5 },
+        { stat: HASHES.statBay, value: 0 },
+      ],
+      sockets: [
+        { initial: PLUGS.frame.hash },
+        { initial: PLUGS.alder.hash },
+        { initial: PLUGS.dogwood.hash },
+      ],
+    }),
     identity: {
       hash: WEAPON_HASHES.originalRelease,
       name: 'Test Lantern',
@@ -572,8 +234,8 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
       expectSocket(2, 'trait', [expectPlug(PLUGS.dogwood, 'initial')], { traitColumn: 2 }),
     ],
     variants: [
-      { socketIndex: 1, groups: [[{ hash: PLUGS.alder.hash, isEnhanced: false }]] },
-      { socketIndex: 2, groups: [[{ hash: PLUGS.dogwood.hash, isEnhanced: false }]] },
+      { socketIndex: 1, groups: [single(PLUGS.alder.hash)] },
+      { socketIndex: 2, groups: [single(PLUGS.dogwood.hash)] },
     ],
     catalysts: [],
     rolls: [
@@ -583,6 +245,31 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
     ],
   },
   reissue: {
+    row: weaponDefinition(WEAPON_HASHES.reissue, {
+      name: 'Test Lantern',
+      icon: '/synthetic/lantern-reissue.png',
+      type: RIFLE,
+      ammoType: AMMO_TYPES.primary,
+      slot: WEAPON_SLOTS.energy,
+      element: ARC,
+      rarity: LEGENDARY,
+      watermark: '/synthetic/watermark.png',
+      season: HASHES.season,
+      statGroup: HASHES.statGroup,
+      stats: [
+        { stat: HASHES.statAsh, value: 40 },
+        { stat: HASHES.statBay, value: 70 },
+        { stat: HASHES.statCork, value: 12 },
+      ],
+      sockets: [
+        { initial: PLUGS.frame.hash },
+        { initial: PLUGS.barrel.hash, reusable: [PLUGS.otherBarrel.hash, PLUGS.barrel.hash] },
+        { initial: 0, reusable: [PLUGS.magazine.hash] },
+        { initial: PLUGS.birch.hash, randomizedSet: HASHES.firstTraits },
+        { initial: PLUGS.cedar.hash, randomizedSet: HASHES.secondTraits },
+        { initial: PLUGS.origin.hash },
+      ],
+    }),
     identity: {
       hash: WEAPON_HASHES.reissue,
       name: 'Test Lantern',
@@ -626,18 +313,11 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
     variants: [
       {
         socketIndex: 3,
-        groups: [
-          [{ hash: PLUGS.alder.hash, isEnhanced: false }],
-          [{ hash: PLUGS.birch.hash, isEnhanced: false }],
-          [{ hash: PLUGS.elm.hash, isEnhanced: false }],
-        ],
+        groups: [single(PLUGS.alder.hash), single(PLUGS.birch.hash), single(PLUGS.elm.hash)],
       },
       {
         socketIndex: 4,
-        groups: [
-          [{ hash: PLUGS.cedar.hash, isEnhanced: false }],
-          [{ hash: PLUGS.dogwood.hash, isEnhanced: false }],
-        ],
+        groups: [single(PLUGS.cedar.hash), single(PLUGS.dogwood.hash)],
       },
     ],
     catalysts: [],
@@ -653,6 +333,24 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
     ],
   },
   enhanced: {
+    row: weaponDefinition(WEAPON_HASHES.enhanced, {
+      name: 'Test Compass',
+      icon: '/synthetic/compass.png',
+      type: { subType: WEAPON_TYPES.fusionRifle, label: 'Test Fusion Rifle' },
+      ammoType: AMMO_TYPES.special,
+      slot: WEAPON_SLOTS.energy,
+      element: VOID,
+      rarity: LEGENDARY,
+      statGroup: HASHES.statGroup,
+      stats: [],
+      // Column 2 offers enhanced Cedar without a normal version.
+      sockets: [
+        { initial: PLUGS.frame.hash },
+        { initial: PLUGS.battery.hash },
+        { randomizedSet: HASHES.mixedTraits },
+        { reusable: [PLUGS.cedarEnhanced.hash, PLUGS.dogwood.hash] },
+      ],
+    }),
     identity: {
       hash: WEAPON_HASHES.enhanced,
       name: 'Test Compass',
@@ -693,15 +391,12 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
             { hash: PLUGS.alder.hash, isEnhanced: false },
             { hash: PLUGS.alderEnhanced.hash, isEnhanced: true },
           ],
-          [{ hash: PLUGS.birch.hash, isEnhanced: false }],
+          single(PLUGS.birch.hash),
         ],
       },
       {
         socketIndex: 3,
-        groups: [
-          [{ hash: PLUGS.cedarEnhanced.hash, isEnhanced: true }],
-          [{ hash: PLUGS.dogwood.hash, isEnhanced: false }],
-        ],
+        groups: [single(PLUGS.cedarEnhanced.hash, true), single(PLUGS.dogwood.hash)],
       },
     ],
     catalysts: [],
@@ -711,6 +406,24 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
     ],
   },
   sameNamePerks: {
+    row: weaponDefinition(WEAPON_HASHES.sameNamePerks, {
+      name: 'Test Beacon',
+      icon: '/synthetic/beacon.png',
+      type: RIFLE,
+      ammoType: AMMO_TYPES.primary,
+      slot: WEAPON_SLOTS.kinetic,
+      element: { value: WEAPON_ELEMENTS.kinetic, definition: HASHES.arc },
+      rarity: { tierType: WEAPON_RARITIES.rare, label: 'Test Rare' },
+      statGroup: HASHES.statGroup,
+      stats: [],
+      // Normal Alder and enhanced Alder sit in different sockets, so they are not linked.
+      sockets: [
+        { initial: PLUGS.frame.hash },
+        { randomizedSet: HASHES.ambiguousTraits },
+        { reusable: [PLUGS.hollyEnhanced.hash, PLUGS.hollyUnclear.hash, PLUGS.alder.hash] },
+        { reusable: [PLUGS.alderEnhanced.hash] },
+      ],
+    }),
     identity: {
       hash: WEAPON_HASHES.sameNamePerks,
       name: 'Test Beacon',
@@ -754,28 +467,44 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
       {
         socketIndex: 1,
         groups: [
-          [{ hash: PLUGS.firOne.hash, isEnhanced: false }],
-          [{ hash: PLUGS.firTwo.hash, isEnhanced: false }],
+          single(PLUGS.firOne.hash),
+          single(PLUGS.firTwo.hash),
           // Enhanced Gorse could belong to either normal Gorse, so nothing is linked.
-          [{ hash: PLUGS.gorseOne.hash, isEnhanced: false }],
-          [{ hash: PLUGS.gorseTwo.hash, isEnhanced: false }],
-          [{ hash: PLUGS.gorseEnhanced.hash, isEnhanced: true }],
+          single(PLUGS.gorseOne.hash),
+          single(PLUGS.gorseTwo.hash),
+          single(PLUGS.gorseEnhanced.hash, true),
         ],
       },
       {
         socketIndex: 2,
         groups: [
-          [{ hash: PLUGS.hollyEnhanced.hash, isEnhanced: true }],
-          [{ hash: PLUGS.hollyUnclear.hash, isEnhanced: null }],
-          [{ hash: PLUGS.alder.hash, isEnhanced: false }],
+          single(PLUGS.hollyEnhanced.hash, true),
+          single(PLUGS.hollyUnclear.hash, null),
+          single(PLUGS.alder.hash),
         ],
       },
-      { socketIndex: 3, groups: [[{ hash: PLUGS.alderEnhanced.hash, isEnhanced: true }]] },
+      { socketIndex: 3, groups: [single(PLUGS.alderEnhanced.hash, true)] },
     ],
     catalysts: [],
     rolls: [],
   },
   exoticWithCatalyst: {
+    row: weaponDefinition(WEAPON_HASHES.exoticWithCatalyst, {
+      name: 'Test Meridian',
+      icon: '/synthetic/meridian.png',
+      type: RIFLE,
+      ammoType: AMMO_TYPES.primary,
+      slot: WEAPON_SLOTS.energy,
+      element: VOID,
+      rarity: EXOTIC,
+      statGroup: HASHES.statGroup,
+      stats: [],
+      sockets: [
+        { initial: PLUGS.exoticFrame.hash },
+        { initial: PLUGS.exoticTrait.hash },
+        { initial: PLUGS.emptyCatalyst.hash, reusableSet: HASHES.catalysts },
+      ],
+    }),
     identity: {
       hash: WEAPON_HASHES.exoticWithCatalyst,
       name: 'Test Meridian',
@@ -796,7 +525,7 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
         expectPlug(PLUGS.catalyst, 'reusable', true),
       ]),
     ],
-    variants: [{ socketIndex: 1, groups: [[{ hash: PLUGS.exoticTrait.hash, isEnhanced: false }]] }],
+    variants: [{ socketIndex: 1, groups: [single(PLUGS.exoticTrait.hash)] }],
     catalysts: [
       {
         socketIndex: 2,
@@ -815,6 +544,19 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
     rolls: [],
   },
   exoticWithoutCatalyst: {
+    row: weaponDefinition(WEAPON_HASHES.exoticWithoutCatalyst, {
+      name: 'Test Solstice',
+      icon: '/synthetic/solstice.png',
+      type: SWORD,
+      ammoType: AMMO_TYPES.heavy,
+      slot: WEAPON_SLOTS.energy,
+      element: ARC,
+      rarity: EXOTIC,
+      statGroup: HASHES.statGroup,
+      stats: [],
+      // The second socket holds only the placeholder.
+      sockets: [{ initial: PLUGS.exoticFrame.hash }, { initial: PLUGS.emptyCatalyst.hash }],
+    }),
     identity: {
       hash: WEAPON_HASHES.exoticWithoutCatalyst,
       name: 'Test Solstice',
@@ -836,6 +578,18 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
     rolls: [],
   },
   exoticMissingCatalyst: {
+    row: weaponDefinition(WEAPON_HASHES.exoticMissingCatalyst, {
+      name: 'Test Equinox',
+      icon: '/synthetic/equinox.png',
+      type: RIFLE,
+      ammoType: AMMO_TYPES.special,
+      slot: WEAPON_SLOTS.energy,
+      element: ARC,
+      rarity: EXOTIC,
+      statGroup: HASHES.statGroup,
+      stats: [],
+      sockets: [{ reusableSet: HASHES.absentCatalysts }],
+    }),
     identity: {
       hash: WEAPON_HASHES.exoticMissingCatalyst,
       name: 'Test Equinox',
@@ -860,6 +614,30 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
     rolls: [],
   },
   unusual: {
+    row: weaponDefinition(WEAPON_HASHES.unusual, {
+      name: 'Test Pendulum',
+      icon: '/synthetic/pendulum.png',
+      type: { subType: 99, label: 'Test Future Weapon' },
+      ammoType: 9,
+      slot: 1_000_199,
+      element: { value: 98, definition: HASHES.arc },
+      rarity: { tierType: 97, label: 'Test Future Rarity' },
+      statGroup: HASHES.statGroup,
+      stats: [],
+      // The fourth socket mixes two known roles. No earlier socket can be a trait socket, so the trait
+      // columns stay numbered.
+      sockets: [
+        { initial: PLUGS.blade.hash },
+        { initial: PLUGS.guard.hash },
+        { initial: PLUGS.ornament.hash },
+        { reusable: [PLUGS.barrel.hash, PLUGS.magazine.hash] },
+        { initial: PLUGS.alder.hash },
+        { initial: 0 },
+        { initial: PLUGS.dogwood.hash },
+        { initial: PLUGS.stock.hash },
+        { initial: PLUGS.grip.hash },
+      ],
+    }),
     identity: {
       hash: WEAPON_HASHES.unusual,
       name: 'Test Pendulum',
@@ -883,15 +661,18 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
       expectSocket(4, 'trait', [expectPlug(PLUGS.alder, 'initial')], { traitColumn: 1 }),
       expectSocket(5, 'other', []),
       expectSocket(6, 'trait', [expectPlug(PLUGS.dogwood, 'initial')], { traitColumn: 2 }),
+      expectSocket(7, 'stock', [expectPlug(PLUGS.stock, 'initial')]),
+      expectSocket(8, 'grip', [expectPlug(PLUGS.grip, 'initial')]),
     ],
     variants: [
-      { socketIndex: 4, groups: [[{ hash: PLUGS.alder.hash, isEnhanced: false }]] },
-      { socketIndex: 6, groups: [[{ hash: PLUGS.dogwood.hash, isEnhanced: false }]] },
+      { socketIndex: 4, groups: [single(PLUGS.alder.hash)] },
+      { socketIndex: 6, groups: [single(PLUGS.dogwood.hash)] },
     ],
     catalysts: [],
     rolls: [{ first: PLUGS.alder.hash, second: PLUGS.dogwood.hash, isValid: true }],
   },
   missingData: {
+    row: weaponDefinition(WEAPON_HASHES.missingData, {}),
     identity: {
       hash: WEAPON_HASHES.missingData,
       name: null,
@@ -904,12 +685,30 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
       thumbnailPath: null,
       stats: null,
     },
-    sockets: [],
+    sockets: null,
     variants: [],
     catalysts: [],
     rolls: [],
   },
   brokenReferences: {
+    row: weaponDefinition(WEAPON_HASHES.brokenReferences, {
+      name: '',
+      type: RIFLE,
+      ammoType: AMMO_TYPES.heavy,
+      slot: WEAPON_SLOTS.power,
+      element: { value: WEAPON_ELEMENTS.strand, definition: HASHES.absentPlug },
+      rarity: LEGENDARY,
+      statGroup: HASHES.malformedStatGroup,
+      stats: [{ stat: HASHES.statAsh, value: 50 }],
+      sockets: [
+        { initial: PLUGS.alder.hash, randomizedSet: HASHES.absentSet },
+        null,
+        { initial: PLUGS.barrel.hash, reusableSet: HASHES.malformedSet },
+        { initial: HASHES.absentPlug },
+        { initial: 0 },
+        { reusable: [HASHES.absentPlug, PLUGS.dogwood.hash] },
+      ],
+    }),
     identity: {
       hash: WEAPON_HASHES.brokenReferences,
       name: '',
@@ -940,31 +739,255 @@ export const WEAPON_SCENARIOS: Readonly<Record<WeaponScenarioName, WeaponScenari
       ]),
     ],
     variants: [
-      { socketIndex: 0, groups: [[{ hash: PLUGS.alder.hash, isEnhanced: false }]] },
+      { socketIndex: 0, groups: [single(PLUGS.alder.hash)] },
       {
         socketIndex: 5,
-        groups: [
-          [{ hash: HASHES.absentPlug, isEnhanced: null }],
-          [{ hash: PLUGS.dogwood.hash, isEnhanced: false }],
-        ],
+        groups: [single(HASHES.absentPlug, null), single(PLUGS.dogwood.hash)],
       },
     ],
     catalysts: [],
     rolls: [{ first: PLUGS.alder.hash, second: PLUGS.dogwood.hash, isValid: false }],
   },
-  unusableEarlierSocket: expectDoubtfulColumns(
+  damagedStats: {
+    row: weaponDefinition(WEAPON_HASHES.damagedStats, {
+      name: 'Test Astrolabe',
+      statGroup: HASHES.damagedStatGroup,
+      stats: [{ stat: HASHES.statAsh, value: 25 }],
+      sockets: [],
+    }),
+    identity: {
+      ...bareIdentity(WEAPON_HASHES.damagedStats, 'Test Astrolabe'),
+      stats: [
+        // The first of two entries wins.
+        {
+          hash: HASHES.statAsh,
+          name: 'Test Stat Ash',
+          value: 25,
+          maximum: 60,
+          isNumeric: false,
+        },
+        { hash: HASHES.statUndefined, name: null, value: null, maximum: 50, isNumeric: false },
+      ],
+    },
+    // An empty list is known to be empty, unlike the absent one of missingData.
+    sockets: [],
+    variants: [],
+    catalysts: [],
+    rolls: [],
+  },
+  wrongTypes: {
+    row: definition(ITEMS, WEAPON_HASHES.wrongTypes, {
+      displayProperties: { name: 7, icon: false },
+      itemType: WEAPON_ITEM_TYPE,
+      itemSubType: String(WEAPON_TYPES.autoRifle),
+      itemTypeDisplayName: 6,
+      equippingBlock: [AMMO_TYPES.primary, WEAPON_SLOTS.energy],
+      defaultDamageType: { value: WEAPON_ELEMENTS.arc },
+      defaultDamageTypeHash: String(HASHES.arc),
+      inventory: 'Invented text',
+      iconWatermark: 1,
+      seasonHash: -1,
+      stats: [HASHES.statGroup],
+      sockets: { socketEntries: { 0: { singleInitialItemHash: PLUGS.alder.hash } } },
+    }),
+    identity: bareIdentity(WEAPON_HASHES.wrongTypes, null),
+    sockets: null,
+    variants: [],
+    catalysts: [],
+    rolls: [],
+  },
+  initialOutsidePool: {
+    row: weaponDefinition(WEAPON_HASHES.initialOutsidePool, {
+      name: 'Test Gyroscope',
+      sockets: [
+        { initial: PLUGS.dogwood.hash, randomizedSet: HASHES.mixedTraits },
+        { randomizedSet: HASHES.secondTraits },
+      ],
+    }),
+    identity: bareIdentity(WEAPON_HASHES.initialOutsidePool, 'Test Gyroscope'),
+    sockets: [
+      expectSocket(
+        0,
+        'trait',
+        [
+          expectPlug(PLUGS.alder, 'randomized', true),
+          expectPlug(PLUGS.birch, 'randomized', true),
+          expectPlug(PLUGS.alderEnhanced, 'randomized', true),
+          expectPlug(PLUGS.dogwood, 'initial'),
+        ],
+        { traitColumn: 1 },
+      ),
+      expectSocket(
+        1,
+        'trait',
+        [
+          expectPlug(PLUGS.cedar, 'randomized', true),
+          expectPlug(PLUGS.dogwood, 'randomized', true),
+        ],
+        { traitColumn: 2 },
+      ),
+    ],
+    variants: [
+      {
+        socketIndex: 0,
+        groups: [
+          [
+            { hash: PLUGS.alder.hash, isEnhanced: false },
+            { hash: PLUGS.alderEnhanced.hash, isEnhanced: true },
+          ],
+          single(PLUGS.birch.hash),
+          single(PLUGS.dogwood.hash),
+        ],
+      },
+      { socketIndex: 1, groups: [single(PLUGS.cedar.hash), single(PLUGS.dogwood.hash)] },
+    ],
+    catalysts: [],
+    // Whether initial Dogwood combines with a randomized perk in column 2 is unproven, so no
+    // result is expected for that roll. #54 decides what the finder does.
+    rolls: [{ first: PLUGS.birch.hash, second: PLUGS.dogwood.hash, isValid: true }],
+  },
+  damagedSources: {
+    row: weaponDefinition(WEAPON_HASHES.damagedSources, {
+      name: 'Test Theodolite',
+      sockets: [
+        { initial: PLUGS.barrel.hash, randomizedSet: HASHES.damagedEntriesSet },
+        { initial: PLUGS.barrel.hash, reusableSet: HASHES.setWithoutList },
+        { initial: PLUGS.barrel.hash, damage: { randomizedPlugSetHash: 'Invented text' } },
+        { initial: PLUGS.barrel.hash, damage: { reusablePlugItems: {} } },
+        { reusable: [PLUGS.magazine.hash], damage: { singleInitialItemHash: -1 } },
+        { initial: PLUGS.alder.hash },
+      ],
+    }),
+    identity: bareIdentity(WEAPON_HASHES.damagedSources, 'Test Theodolite'),
+    sockets: [
+      expectSocket(
+        0,
+        'barrel',
+        [expectPlug(PLUGS.otherBarrel, 'randomized', true), expectPlug(PLUGS.barrel, 'initial')],
+        { isComplete: false },
+      ),
+      expectSocket(1, 'barrel', [expectPlug(PLUGS.barrel, 'initial')], { isComplete: false }),
+      expectSocket(2, 'barrel', [expectPlug(PLUGS.barrel, 'initial')], { isComplete: false }),
+      expectSocket(3, 'barrel', [expectPlug(PLUGS.barrel, 'initial')], { isComplete: false }),
+      expectSocket(4, 'magazine', [expectPlug(PLUGS.magazine, 'reusable')], { isComplete: false }),
+      // Incomplete sockets with a known role leave no doubt about the column.
+      expectSocket(5, 'trait', [expectPlug(PLUGS.alder, 'initial')], { traitColumn: 1 }),
+    ],
+    variants: [{ socketIndex: 5, groups: [single(PLUGS.alder.hash)] }],
+    catalysts: [],
+    rolls: [],
+  },
+  combinedSources: {
+    row: weaponDefinition(WEAPON_HASHES.combinedSources, {
+      name: 'Test Planisphere',
+      sockets: [
+        {
+          initial: PLUGS.elm.hash,
+          reusable: [PLUGS.birch.hash, PLUGS.alder.hash],
+          reusableSet: HASHES.combinedSet,
+        },
+      ],
+    }),
+    identity: bareIdentity(WEAPON_HASHES.combinedSources, 'Test Planisphere'),
+    sockets: [
+      expectSocket(
+        0,
+        'trait',
+        [
+          // The set says that Birch cannot roll, but the socket's own list does not say.
+          expectPlug(PLUGS.birch, 'reusable', null),
+          expectPlug(PLUGS.alder, 'reusable', true),
+          expectPlug(PLUGS.elm, 'reusable', true),
+        ],
+        { traitColumn: 1 },
+      ),
+    ],
+    variants: [
+      {
+        socketIndex: 0,
+        groups: [single(PLUGS.birch.hash), single(PLUGS.alder.hash), single(PLUGS.elm.hash)],
+      },
+    ],
+    catalysts: [],
+    rolls: [],
+  },
+  unusableEarlierSocket: doubtfulColumns(
     WEAPON_HASHES.unusableEarlierSocket,
+    { initial: HASHES.absentPlug },
     expectSocket(0, 'other', [expectPlug(ABSENT_PLUG, 'initial')]),
   ),
-  incompleteEarlierSocket: expectDoubtfulColumns(
+  incompleteEarlierSocket: doubtfulColumns(
     WEAPON_HASHES.incompleteEarlierSocket,
+    { randomizedSet: HASHES.absentSet },
     expectSocket(0, 'other', [], { isComplete: false }),
   ),
-  mixedEarlierSocket: expectDoubtfulColumns(
+  mixedEarlierSocket: doubtfulColumns(
     WEAPON_HASHES.mixedEarlierSocket,
+    { reusable: [PLUGS.cedar.hash, PLUGS.barrel.hash] },
     expectSocket(0, 'other', [
       expectPlug(PLUGS.cedar, 'reusable'),
       expectPlug(PLUGS.barrel, 'reusable'),
     ]),
   ),
+  unrecognizedIncompleteSocket: doubtfulColumns(
+    WEAPON_HASHES.unrecognizedIncompleteSocket,
+    { initial: PLUGS.ornament.hash, randomizedSet: HASHES.absentSet },
+    expectSocket(0, 'other', [expectPlug(PLUGS.ornament, 'initial')], { isComplete: false }),
+  ),
+  unrecognizedUnusableSocket: doubtfulColumns(
+    WEAPON_HASHES.unrecognizedUnusableSocket,
+    { reusable: [PLUGS.ornament.hash, HASHES.absentPlug] },
+    expectSocket(0, 'other', [
+      expectPlug(PLUGS.ornament, 'reusable'),
+      expectPlug(ABSENT_PLUG, 'reusable'),
+    ]),
+  ),
+  emptyCategorySocket: doubtfulColumns(
+    WEAPON_HASHES.emptyCategorySocket,
+    { initial: PLUGS.emptyCategory.hash },
+    expectSocket(0, 'other', [expectPlug(PLUGS.emptyCategory, 'initial')]),
+  ),
 };
+
+const NON_WEAPON = fixtureHash(4_000_005_008);
+
+const OTHER_ITEM_ROWS: readonly FixtureRow[] = [
+  malformedRow(ITEMS, fixtureHash(1_005_001), null),
+  malformedRow(ITEMS, fixtureHash(4_000_005_002), ''),
+  malformedRow(ITEMS, fixtureHash(1_005_003), '{"hash":1005003'),
+  malformedRow(ITEMS, fixtureHash(4_000_005_004), '[]'),
+  malformedRow(ITEMS, fixtureHash(1_005_005), '{"hash":1005006}'),
+  // The embedded hash is signed.
+  malformedRow(ITEMS, fixtureHash(4_000_005_006), '{"hash":-294962290}'),
+  malformedRow(ITEMS, fixtureHash(4_000_005_007), '{"hash":4000005007}'),
+  definition(ITEMS, NON_WEAPON, {
+    displayProperties: { name: 'Test Helmet' },
+    itemType: WEAPON_ITEM_TYPE - 1,
+    sockets: { socketEntries: [] },
+  }),
+];
+
+/** Items that are not usable weapons: the definition lookup status, then the weapon status. */
+export const OTHER_ITEMS: readonly {
+  readonly hash: BungieHash;
+  readonly definition: 'found' | 'missing' | 'malformed';
+  readonly weapon: 'missing' | 'malformed';
+}[] = [
+  { hash: fixtureHash(1_005_001), definition: 'malformed', weapon: 'malformed' },
+  { hash: fixtureHash(4_000_005_002), definition: 'malformed', weapon: 'malformed' },
+  { hash: fixtureHash(1_005_003), definition: 'malformed', weapon: 'malformed' },
+  { hash: fixtureHash(4_000_005_004), definition: 'malformed', weapon: 'malformed' },
+  { hash: fixtureHash(1_005_005), definition: 'malformed', weapon: 'malformed' },
+  { hash: fixtureHash(4_000_005_006), definition: 'malformed', weapon: 'malformed' },
+  // A valid definition that does not say what the item is.
+  { hash: fixtureHash(4_000_005_007), definition: 'found', weapon: 'malformed' },
+  { hash: NON_WEAPON, definition: 'found', weapon: 'missing' },
+  { hash: HASHES.absentPlug, definition: 'missing', weapon: 'missing' },
+];
+
+/** Every row of the standard synthetic Manifest. */
+export const MANIFEST_ROWS: readonly FixtureRow[] = [
+  ...SHARED_ROWS,
+  ...Object.values(WEAPON_SCENARIOS).map(({ row }) => row),
+  ...OTHER_ITEM_ROWS,
+];
