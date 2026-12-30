@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { recover } from './retryMacos.mjs';
 
@@ -21,10 +25,10 @@ function fixture(kind = 'validation') {
     run_attempt: 1,
   };
   const names = validation
-    ? ['Validation (macOS)', 'Validation (Linux)', 'SonarQube quality gate']
+    ? ['macOS checks', 'Validation (Linux)', 'SonarQube quality gate', 'Validation (macOS)']
     : kind === 'build'
-      ? ['build', 'select', 'Native smoke (iOS and iPadOS)', 'simulator']
-      : ['simulator', 'select', 'Native smoke (iOS and iPadOS)', 'build'];
+      ? ['build', 'select', 'Native smoke (iOS and iPadOS)', 'simulator', 'linux']
+      : ['simulator', 'select', 'Native smoke (iOS and iPadOS)', 'build', 'linux'];
   const jobs = names.map((name, i) => ({
     id: i + 10,
     name,
@@ -52,6 +56,11 @@ function fixture(kind = 'validation') {
       },
     ],
   });
+  if (validation)
+    Object.assign(jobs[3], {
+      conclusion: 'failure',
+      steps: [{ name: 'Require the Linux and macOS jobs', conclusion: 'failure' }],
+    });
   if (kind === 'build') jobs[3].conclusion = 'skipped';
   const workflowBlob = 'd'.repeat(40);
   const data = {
@@ -147,7 +156,12 @@ for (const [name, change] of Object.entries({
   missing: (f) => delete f.jobs[0].runner_id,
   label: (f) => (f.jobs[0].labels = ['self-hosted']),
   gate: (f) => (f.jobs[2].steps[0].name = 'Analysis'),
-  incomplete: (f) => (f.count = 4),
+  'an unknown macOS gate failure': (f) => (f.jobs[3].steps[0].name = 'Other'),
+  'a passing macOS gate': (f) => Object.assign(f.jobs[3], { conclusion: 'success', steps: [] }),
+  'a skipped macOS gate': (f) => Object.assign(f.jobs[3], { conclusion: 'skipped', steps: [] }),
+  'a missing macOS gate': (f) => f.jobs.splice(3, 1),
+  'the former macOS job name': (f) => (f.jobs[0].name = 'Validation (macOS)'),
+  incomplete: (f) => (f.count = 5),
   duplicate: (f) => (f.jobs[1].id = 10),
   unrelated: (f) => (f.jobs[0].run_id = 42),
   closed: (f) => (f.pr.state = 'closed'),
@@ -251,9 +265,182 @@ for (const [name, change] of Object.entries({
     assert.deepEqual(f.posts, []);
   });
 
+for (const kind of ['build', 'simulator'])
+  for (const conclusion of ['failure', 'cancelled', 'skipped', undefined])
+    test(`never retry the ${kind} job when the native Linux job is ${conclusion}`, async () => {
+      const f = fixture(kind);
+      if (conclusion) f.jobs[4].conclusion = conclusion;
+      else f.jobs.splice(4, 1);
+      await f.execute();
+      assert.deepEqual(f.posts, []);
+    });
+
 test('comparison API errors stop recovery without a POST', async () => {
   const f = fixture();
   f.unavailable = true;
   await assert.rejects(f.execute(), /Comparison unavailable/);
   assert.deepEqual(f.posts, []);
+});
+
+// The policy above depends on the workflows' job names, runner labels and guard steps.
+const workflows = new URL('../.github/workflows/', import.meta.url);
+const readJobs = (file) => {
+  const [, source] = readFileSync(new URL(file, workflows), 'utf8').split(/^jobs:\n/m);
+  const parts = source.split(/^ {2}([a-z-]+):\n/m).slice(1);
+  return Object.fromEntries(
+    parts.flatMap((id, i) => (i % 2 ? [] : [[id, parts[i + 1].replace(/^ *#.*\n/gm, '')]])),
+  );
+};
+const readSteps = (job) =>
+  job
+    .split(/^ {6}- /m)
+    .slice(1)
+    .map((step) => {
+      const block = /^ {8}run: \|\n((?: {10}.*\n|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, '');
+      return {
+        name: /^name: (.*)$/m.exec(step)?.[1],
+        run: block ?? /^(?: {8})?run: (.*)$/m.exec(step)?.[1],
+        step,
+      };
+    });
+const validationJobs = readJobs('pr-validation.yml');
+const nativeJobs = readJobs('native-smoke.yml');
+const passes = (job, step, env) => {
+  const { run } = readSteps(job).find(({ name }) => name === step);
+  return spawnSync('/bin/bash', ['-e', '-c', run], { env }).status === 0;
+};
+const results = ['success', 'failure', 'cancelled', 'skipped', ''];
+
+test('Validation (macOS) passes only when the Linux and macOS jobs both succeed', () => {
+  const gate = validationJobs['macos-gate'];
+  assert.match(
+    gate,
+    /^ {4}name: Validation \(macOS\)\n {4}needs: \[linux, macos\]\n {4}if: always\(\)\n/,
+  );
+  assert.match(
+    gate,
+    /LINUX: \$\{\{ needs\.linux\.result \}\}\n +MACOS: \$\{\{ needs\.macos\.result \}\}/,
+  );
+  for (const LINUX of results)
+    for (const MACOS of results)
+      assert.equal(
+        passes(gate, 'Require the Linux and macOS jobs', { LINUX, MACOS }),
+        LINUX === 'success' && MACOS === 'success',
+        `${LINUX}:${MACOS}`,
+      );
+});
+
+test('the native gate passes only for a full run or a complete, selected skip', () => {
+  const { gate } = nativeJobs;
+  assert.match(gate, /needs: \[select, linux, build, simulator\]\n {4}if: always\(\)\n/);
+  for (const id of ['select', 'linux', 'build', 'simulator'])
+    assert.ok(gate.includes(`${id.toUpperCase()}: \${{ needs.${id}.result }}`), id);
+  const accepted = [
+    ['success', 'true', 'success', 'success', 'success'],
+    ['success', 'false', 'skipped', 'skipped', 'skipped'],
+  ];
+  // Every row that differs from an accepted row in one column must fail.
+  const rows = accepted.flatMap((row) =>
+    row.flatMap((_, i) =>
+      (i === 1 ? ['true', 'false', ''] : results).map((value) => row.with(i, value)),
+    ),
+  );
+  rows.push(
+    ['failure', '', 'skipped', 'skipped', 'skipped'],
+    ['cancelled', '', 'skipped', 'skipped', 'skipped'],
+    ['success', 'true', 'failure', 'skipped', 'skipped'],
+    ['success', 'true', 'cancelled', 'skipped', 'skipped'],
+    ['success', 'true', 'success', 'failure', 'skipped'],
+    ['success', 'true', 'skipped', 'skipped', 'skipped'],
+  );
+  for (const [SELECT, NATIVE, LINUX, BUILD, SIMULATOR] of rows) {
+    const row = [SELECT, NATIVE, LINUX, BUILD, SIMULATOR].join(':');
+    assert.equal(
+      passes(gate, 'Require every selected job', { SELECT, NATIVE, LINUX, BUILD, SIMULATOR }),
+      accepted.some((values) => values.join(':') === row),
+      row,
+    );
+  }
+});
+
+test('every Mac job waits for Linux and has no condition that could override a failure', () => {
+  const macs = Object.entries({ ...validationJobs, ...nativeJobs })
+    .filter(([, job]) => /^ {4}runs-on: .*macos/m.test(job))
+    .map(([id, job]) => {
+      assert.doesNotMatch(job, /^ {4}if:/m, id);
+      return [id, /^ {4}needs: (.*)$/m.exec(job)?.[1], /^ {4}runs-on: (.*)$/m.exec(job)[1]];
+    });
+  assert.deepEqual(macs, [
+    ['macos', 'linux', 'macos-15'],
+    ['build', 'linux', 'macos-26'],
+    ['simulator', 'build', 'macos-26'],
+  ]);
+  assert.match(validationJobs.macos, /^ {4}name: macOS checks$/m);
+  assert.match(validationJobs.linux, /^ {4}name: Validation \(Linux\)\n {4}runs-on: ubuntu/);
+  assert.match(validationJobs.sonar, /needs: macos-gate\n {4}if: always\(\)\n/);
+  for (const id of ['linux', 'build', 'simulator', 'select'])
+    assert.doesNotMatch(nativeJobs[id], /^ {4}name:/m, id);
+});
+
+test('the native Linux job runs every PR validation command', () => {
+  const commands = (job) =>
+    readSteps(job)
+      .filter(({ run }) => run)
+      .map(({ run }) => run);
+  const extra = ['Report audit findings', 'Bind Jest coverage to the tested revision'];
+  const expected = readSteps(validationJobs.linux)
+    .filter(({ name, run }) => run && !extra.includes(name))
+    .map(({ run }) => run);
+  assert.ok(expected.length > 15);
+  assert.deepEqual(commands(nativeJobs.linux), expected);
+});
+
+test('only the audits tolerate a failure, and only for an explicit non-blocking decision', () => {
+  for (const { linux } of [validationJobs, nativeJobs]) {
+    const tolerant = readSteps(linux).filter(({ step }) => step.includes('continue-on-error'));
+    assert.deepEqual(
+      tolerant.map(({ run }) => run),
+      ['npm audit', 'npm audit --omit=dev'],
+    );
+    for (const { step } of tolerant)
+      assert.ok(
+        step.includes("continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}\n"),
+      );
+  }
+  for (const id of ['macos', 'macos-gate', 'sonar'])
+    assert.ok(!validationJobs[id].includes('continue-on-error'), id);
+  for (const id of ['select', 'build', 'simulator', 'gate'])
+    assert.ok(!nativeJobs[id].includes('continue-on-error'), id);
+});
+
+test('audit findings are always reported, as a warning only when they do not block', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'audit-report-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const { run } = readSteps(validationJobs.linux).find(
+    ({ name }) => name === 'Report audit findings',
+  );
+  for (const BLOCKING of ['false', 'true', '']) {
+    const GITHUB_STEP_SUMMARY = join(directory, `summary-${BLOCKING}`);
+    const { status, stdout } = spawnSync('/bin/bash', ['-e', '-c', run], {
+      encoding: 'utf8',
+      env: { BLOCKING, GITHUB_STEP_SUMMARY },
+    });
+    assert.equal(status, 0);
+    assert.match(stdout, BLOCKING === 'false' ? /^::warning title=/ : /^::error title=/);
+    assert.match(readFileSync(GITHUB_STEP_SUMMARY, 'utf8'), /npm audit found advisories/);
+  }
+});
+
+test('each required check comes from exactly one job', () => {
+  const names = readdirSync(workflows).flatMap((file) =>
+    Object.values(readJobs(file)).map((job) => /^ {4}name: (.*)$/m.exec(job)?.[1]),
+  );
+  for (const required of [
+    'Validation (Linux)',
+    'Validation (macOS)',
+    'Gitleaks',
+    'SonarQube quality gate',
+    'Native smoke (iOS and iPadOS)',
+  ])
+    assert.equal(names.filter((name) => name === required).length, 1, required);
 });

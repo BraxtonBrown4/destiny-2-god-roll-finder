@@ -29,9 +29,88 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/selectNative.mjs "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
-  build:
+  # Repeats the PR validation commands on the revision that the Mac would build.
+  linux:
     needs: select
     if: needs.select.outputs.native == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Verify the pinned toolchain
+        env:
+          EXPECTED_NPM_VERSION: '11.21.3'
+        run: |
+          uname -sm
+          node -p 'process.version + " " + process.platform + "/" + process.arch'
+          npm_version="$(npm --version)"
+          echo "npm $npm_version"
+          if [[ "$npm_version" != "$EXPECTED_NPM_VERSION" ]]; then
+            echo "::error::Expected npm $EXPECTED_NPM_VERSION bundled with the pinned Node.js release, found $npm_version."
+            exit 1
+          fi
+      - name: Validate branch and introduced commits
+        env:
+          BRANCH: ${{ github.head_ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node scripts/validateGit.mjs branch "$BRANCH"
+          node scripts/validateGit.mjs commits "$BASE" "$HEAD_SHA"
+      - name: Install locked dependencies with strict peer and lifecycle policies
+        id: install
+        run: npm ci --strict-peer-deps --strict-allow-scripts
+      - name: Verify native dependency compatibility
+        run: node scripts/checkNativeDependencies.mjs
+      - name: Run Jest and report coverage
+        run: npm run test:ci
+      - name: Run Node regression tests
+        run: node --test scripts/*.test.mjs
+      - name: Check types
+        run: npm run typecheck
+      - name: Lint source
+        run: npm run lint
+      - name: Verify ESLint rules against fixtures
+        run: node scripts/verify-eslint.cjs
+      - name: Check formatting
+        run: npm run format:check
+      - name: Check documentation
+        run: npm run check:docs
+      - name: Check naming
+        run: npm run check:names
+      - name: Check architecture
+        run: npm run check:architecture
+      - name: Check Expo package compatibility
+        run: npm run check:expo
+      - name: Run pinned Expo Doctor
+        run: npm run check:doctor
+      # Without an explicit blocking=false, findings fail the job.
+      - name: Decide whether audit findings block
+        id: audit-policy
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/selectAudit.mjs "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+      - name: Audit all dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}
+        run: npm audit
+      - name: Audit production dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}
+        run: npm audit --omit=dev
+
+  # Skipped unless the Linux checks ran and passed.
+  build:
+    needs: linux
     runs-on: macos-26
     timeout-minutes: 55
     steps:
@@ -155,7 +234,7 @@ jobs:
 
   gate:
     name: Native smoke (iOS and iPadOS)
-    needs: [select, build, simulator]
+    needs: [select, linux, build, simulator]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -163,11 +242,12 @@ jobs:
         env:
           SELECT: ${{ needs.select.result }}
           NATIVE: ${{ needs.select.outputs.native }}
+          LINUX: ${{ needs.linux.result }}
           BUILD: ${{ needs.build.result }}
           SIMULATOR: ${{ needs.simulator.result }}
         run: |
-          case "$SELECT:$NATIVE:$BUILD:$SIMULATOR" in
-            success:true:success:success) echo "All simulators passed" ;;
-            success:false:skipped:skipped) echo "Documentation only or approved tooling only" ;;
+          case "$SELECT:$NATIVE:$LINUX:$BUILD:$SIMULATOR" in
+            success:true:success:success:success) echo "All simulators passed" ;;
+            success:false:skipped:skipped:skipped) echo "Documentation only or approved tooling only" ;;
             *) echo "::error::Incomplete native validation"; exit 1 ;;
           esac

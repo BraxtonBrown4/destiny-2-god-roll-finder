@@ -140,18 +140,20 @@ Jest or the coverage packages.
 
 The [PR validation workflow](.github/workflows/pr-validation.yml) runs on opening, reopening,
 and pushing commits to a PR targeting `main`. Its stable checks are `Validation (Linux)` on
-`ubuntu-24.04` and `Validation (macOS)` on `macos-15`, using standard GitHub-hosted runners
-that are free for this public repository.
+`ubuntu-24.04` and `Validation (macOS)`, using standard GitHub-hosted runners that are free for
+this public repository. The `macOS checks` job runs on `macos-15` after Linux passes.
+`Validation (macOS)` always runs on Linux and passes only when both jobs succeeded.
 
-Both jobs use `.nvmrc` and verify the bundled npm version before a strict lockfile install.
-They run Jest with coverage, all Node regression suites under `scripts/`, and
+The Linux and Mac jobs use `.nvmrc` and verify the bundled npm version before a strict lockfile
+install. They run Jest with coverage, all Node regression suites under `scripts/`, and
 `node scripts/checkNativeDependencies.mjs`. The native check verifies file-event delivery
 through the prebuilt `@parcel/watcher` binding and loads the prebuilt `fsevents` binding on
 macOS. npm denies both packages’ install hooks. See the prior compatibility and audit evidence
 in [PR #94](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/pull/94).
 
 Linux also runs type checking, lint, ESLint fixture verification, formatting, naming, architecture,
-documentation, Expo package compatibility, Expo Doctor and both dependency audits.
+documentation, Expo package compatibility, Expo Doctor and both dependency audits. Audit findings
+block only under the [audit policy](docs/DEPENDENCY_AND_SECRET_CHECKS.md#npm-audits).
 The separate `SonarQube quality gate` job uses Linux Jest coverage and fails on missing results or a failed scan.
 The Actions log shows the runner architecture and toolchain versions,
 and each step reports its own diagnostics. Jest prints coverage in the job log. Simulator and
@@ -162,7 +164,7 @@ device tests are described in [Testing](TESTING.md). See [merge checks](TESTING.
 The [recovery workflow](.github/workflows/retry-macos.yml) runs from the default branch.
 For a failed first run it requires one cancelled macOS job with zero runner IDs, blank
 runner names and no steps. Multiple cancelled jobs require manual investigation.
-Only the known prerequisite guard may fail. It rejects
+Only the known prerequisite guards may fail. It rejects
 whole-run cancellations, changed workflow definitions on PRs, forks, stale heads or
 bases, incomplete data and competing attempts. Keep the job names, runner
 labels and guard steps in [the policy](scripts/retryMacos.mjs) synchronized with CI.

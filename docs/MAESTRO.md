@@ -25,6 +25,10 @@ workflows or native tests, deleting app files, unknown paths and empty diffs all
 the build and all three devices. Both sides of renames count. A failed diff blocks the gate.
 Other CI checks still run.
 
+Before any Mac starts, a Linux job repeats every Linux validation command on the merge revision
+that the Mac would build. It adds about 90 seconds. A failure there skips both Mac jobs and fails
+the gate. Branch protection still requires the separate `Validation (Linux)` check.
+
 The build job uses the npm download cache and a strict clean install. Both suites use the same
 native modules. The persistence build copies the [tracked fixture](../tests/native/NativePersistenceSmoke.tsx)
 into the disposable Home route. Missing fixture data fails the build.
@@ -83,8 +87,8 @@ for routine simulation). GitHub scopes PR-created caches to that PR. Cross-PR re
 is not guaranteed. Record queue delays separately.
 
 Protect main requires **Native smoke (iOS and iPadOS)**. The aggregate
-accepts successful selection plus either successful build and simulator jobs or an eligible
-skip decision with both jobs skipped. On a disposable PR, change the title assertion to an
+accepts successful selection plus either successful Linux, build and simulator jobs or an eligible
+skip decision with all three skipped. On a disposable PR, change the title assertion to an
 impossible value, verify assertion failure and blocked merge, then restore it and verify
 fresh success. Local execution cannot override a failed hosted check.
 
