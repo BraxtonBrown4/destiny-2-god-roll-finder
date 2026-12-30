@@ -3,7 +3,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const validation = '.github/workflows/pr-validation.yml';
 const native = '.github/workflows/native-smoke.yml';
-const models = ['iPhone 17e', 'iPhone 17 Pro Max', 'iPad Pro 13-inch (M5)'];
 const positive = (id) => Number.isSafeInteger(id) && id > 0;
 const sha = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 
@@ -13,14 +12,10 @@ function eligibleJob(run, { jobs, total_count }) {
   const guard = validate ? 'Require successful validation' : 'Require every selected job';
   const results = new Map(jobs.map((job) => [job.name, job]));
   const building = results.get('build')?.conclusion === 'cancelled';
-  const targets = validate
-    ? ['Validation (macOS)']
-    : building
-      ? ['build']
-      : models.map((model) => `simulator (${model})`);
+  const target = validate ? 'Validation (macOS)' : building ? 'build' : 'simulator';
   const expected = [
     gate,
-    ...targets,
+    target,
     ...(validate ? ['Validation (Linux)'] : ['select', building ? 'simulator' : 'build']),
   ];
   if (
@@ -52,12 +47,12 @@ function eligibleJob(run, { jobs, total_count }) {
         job.steps.some((step) => !['success', 'failure', 'skipped'].includes(step.conclusion))
       )
         return;
-    } else if (name === 'simulator') {
+    } else if (building && name === 'simulator') {
       if (job.conclusion !== 'skipped') return;
     } else if (job.conclusion !== 'success') {
       if (
         candidate ||
-        !targets.includes(name) ||
+        name !== target ||
         job.conclusion !== 'cancelled' ||
         !Array.isArray(job.labels) ||
         job.labels.length !== 1 ||

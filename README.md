@@ -164,13 +164,15 @@ For a failed first run it requires one cancelled macOS job with zero runner IDs,
 runner names and no steps. Multiple cancelled jobs require manual investigation.
 Only the known prerequisite guard may fail. It rejects
 whole-run cancellations, changed workflow definitions on PRs, forks, stale heads or
-bases, incomplete data and competing attempts. Keep the job names, matrix, runner
+bases, incomplete data and competing attempts. Keep the job names, runner
 labels and guard steps in [the policy](scripts/retryMacos.mjs) synchronized with CI.
 
 GitHub's [job rerun API](https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run)
 also schedules dependents. Because [token events](https://docs.github.com/en/actions/concepts/security/github_token)
 can suppress new workflows, the same Linux job checks attempt two once per minute
 for up to 90 minutes. Only a bot-triggered second attempt can qualify for a final retry.
+A retried native build is followed by all three simulators in sequence. If that takes longer
+than 90 minutes, recovery stops without a second retry.
 
 GitHub can refresh historical runs' linked PR metadata. Before each retry the controller
 checks that the open PR still points to the run head and current `main`, then compares

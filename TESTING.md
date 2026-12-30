@@ -234,7 +234,8 @@ and iPad Pro 13-inch (M5). The selector in #128 permits two skip cases for the b
 and simulator jobs. Every changed path must belong to a single category, either
 recognized documentation or explicitly listed developer ticket helpers and documentation
 checker files. Mixed categories, unknown paths, empty diffs, app changes, workflow edits,
-dependencies, configuration and native test changes run the full matrix. Treat both sides
+dependencies, configuration and native test changes run the build and all three devices,
+one after another in [one simulator job](docs/MAESTRO.md#device-evidence). Treat both sides
 of renames as changed. A failed comparison blocks the aggregate. The aggregate itself,
 platform validation, Gitleaks and Sonar must pass even for a permitted skip.
 
