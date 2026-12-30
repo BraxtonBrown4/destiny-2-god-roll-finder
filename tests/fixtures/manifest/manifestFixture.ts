@@ -10,7 +10,7 @@ import { toSqliteId } from '../../../src/utils/bungieHash';
 import type { FixtureRow } from './definitionBuilders';
 
 /** Increase when a change to the rows or expected results could change what a test proves. */
-export const FIXTURE_VERSION = 2;
+export const FIXTURE_VERSION = 1;
 
 /** How the `json` column is stored. The real storage class is unverified, so tests cover both. */
 export type JsonStorage = 'text' | 'blob';

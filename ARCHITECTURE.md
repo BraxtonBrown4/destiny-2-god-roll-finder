@@ -102,13 +102,29 @@ use.
 it over an injected `ManifestReader`. It reads any number of definitions by hash with one bound query
 and reports each as `found`, `missing` or `malformed`, so one damaged row does not fail the others.
 Fields inside a found definition are still unchecked. Read them with
-[jsonFields.ts](src/utils/jsonFields.ts).
+[jsonFields.ts](src/utils/jsonFields.ts), where `hasField` tells an absent field apart from a damaged
+one.
 
 Hashes are unsigned in the app and signed 32-bit row ids in the Manifest. Convert them only through
 [bungieHash.ts](src/utils/bungieHash.ts). Every assumed Bungie number, table name and category string
 belongs in [manifestSchema.ts](src/constants/manifestSchema.ts). They remain unverified until the
 [private check](docs/MANIFEST_FIXTURES.md#private-check). Unrecognized values stay `unknown`, `other`
 or null.
+
+#### Trait columns
+
+`WeaponSocket.traitColumn` numbers a weapon's trait sockets in order. A number is given only when it is
+certain, because a wrong one would confirm an impossible roll, which is worse than missing a possible
+one. Once an earlier socket might also be a trait socket, every later trait socket has a null column.
+
+An earlier socket raises that doubt when its role is `other` and at least one of these is true:
+
+- it holds a trait plug,
+- it is not complete,
+- it lists a plug without a usable category.
+
+Any other earlier socket leaves the numbering alone: one with a known role, even if incomplete, one that
+is complete and empty, and a complete one whose plugs all have a category but include no trait plug.
 
 ## Bootstrap decisions
 

@@ -8,12 +8,7 @@ import { ManifestDefinitionRepository } from '../../../src/repositories/manifest
 import { readObject, readString } from '../../../src/utils/jsonFields';
 import { fixtureHash } from './definitionBuilders';
 import { openManifestFixture, type JsonStorage, type ManifestFixture } from './manifestFixture';
-import {
-  EXPECTED_LOOKUPS,
-  MANIFEST_ROWS,
-  WEAPON_HASHES,
-  WEAPON_SCENARIOS,
-} from './weaponScenarios';
+import { MANIFEST_ROWS, OTHER_ITEMS, WEAPON_HASHES, WEAPON_SCENARIOS } from './weaponScenarios';
 
 jest.mock('expo-sqlite', () => jest.requireActual<object>('./nodeSqlite'));
 
@@ -21,6 +16,7 @@ const ITEMS = 'DestinyInventoryItemDefinition';
 const SCENARIOS = Object.entries(WEAPON_SCENARIOS).map(([name, scenario]) => ({
   name,
   ...scenario,
+  sockets: scenario.sockets ?? [],
 }));
 const fixtures: ManifestFixture[] = [];
 
@@ -46,9 +42,12 @@ describe('synthetic Manifest fixture', () => {
       ).toEqual([{ storage }]);
 
       const repository = new ManifestDefinitionRepository(manifest);
-      const lookups = await repository.findDefinitions(ITEMS, [...EXPECTED_LOOKUPS.keys()]);
-      expect(new Map([...lookups].map(([hash, { status }]) => [hash, status]))).toEqual(
-        EXPECTED_LOOKUPS,
+      const lookups = await repository.findDefinitions(
+        ITEMS,
+        OTHER_ITEMS.map(({ hash }) => hash),
+      );
+      expect([...lookups].map(([hash, { status }]) => [hash, status])).toEqual(
+        OTHER_ITEMS.map((item) => [item.hash, item.definition]),
       );
 
       const hashes = Object.values(WEAPON_HASHES);
@@ -89,20 +88,23 @@ describe('synthetic Manifest fixture', () => {
 });
 
 describe('weapon scenarios', () => {
-  it.each(SCENARIOS)('$name agrees with its source rows', async (scenario) => {
-    const { manifest } = await openFixture();
-    const repository = new ManifestDefinitionRepository(manifest);
-    const plugs = scenario.sockets.flatMap((socket) => socket.plugs);
-    const expectedNames = new Map(
-      [scenario.identity, ...plugs].map(({ hash, name }) => [hash, name]),
-    );
-    const lookups = await repository.findDefinitions(ITEMS, [...expectedNames.keys()]);
-    for (const [hash, lookup] of lookups) {
-      const display =
-        lookup.status === 'found' ? readObject(lookup.value, 'displayProperties') : null;
-      expect(readString(display, 'name')).toBe(expectedNames.get(hash));
-    }
-  });
+  it.each(SCENARIOS)(
+    '$name gives its weapon and plugs the names in the database',
+    async (scenario) => {
+      const { manifest } = await openFixture();
+      const repository = new ManifestDefinitionRepository(manifest);
+      const plugs = scenario.sockets.flatMap((socket) => socket.plugs);
+      const expectedNames = new Map(
+        [scenario.identity, ...plugs].map(({ hash, name }) => [hash, name]),
+      );
+      const lookups = await repository.findDefinitions(ITEMS, [...expectedNames.keys()]);
+      for (const [hash, lookup] of lookups) {
+        const display =
+          lookup.status === 'found' ? readObject(lookup.value, 'displayProperties') : null;
+        expect(readString(display, 'name')).toBe(expectedNames.get(hash));
+      }
+    },
+  );
 
   it.each(SCENARIOS)(
     '$name has consistent columns, variants, catalysts and rolls',
@@ -138,6 +140,16 @@ describe('weapon scenarios', () => {
       }
     },
   );
+
+  it('stores every weapon under the hash of its scenario', () => {
+    const scenarios = Object.values(WEAPON_SCENARIOS);
+    const hashes = Object.values(WEAPON_HASHES);
+    expect(new Set(hashes).size).toBe(hashes.length);
+    expect(scenarios.map(({ row }) => row.hash).sort()).toEqual([...hashes].sort());
+    expect(scenarios.map(({ identity }) => identity.hash)).toEqual(
+      scenarios.map(({ row }) => row.hash),
+    );
+  });
 
   it('keeps two versions that share a name apart by hash', () => {
     const { originalRelease, reissue } = WEAPON_SCENARIOS;

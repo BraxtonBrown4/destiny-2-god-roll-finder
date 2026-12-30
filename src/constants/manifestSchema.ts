@@ -84,11 +84,13 @@ export const SOCKET_ROLE_CATEGORIES = {
   intrinsic: ['intrinsics'],
   barrel: ['barrels', 'tubes', 'scopes', 'hafts', 'blades', 'bowstrings'],
   magazine: ['magazines', 'magazines_gl', 'batteries', 'guards', 'arrows'],
+  stock: ['stocks'],
+  grip: ['grips'],
   trait: ['frames'],
   origin: ['origins'],
 } as const;
 
-/** `plug.plugCategoryIdentifier` that marks a catalyst socket. Its placeholder is a dummy plug. */
+/** `plug.plugCategoryIdentifier` of the placeholder that marks a catalyst socket. */
 export const EMPTY_CATALYST_CATEGORY = 'v400.empty.exotic.masterwork';
 
 /** What marks a trait plug as normal or enhanced: `itemTypeDisplayName` and `inventory.tierType`. */
