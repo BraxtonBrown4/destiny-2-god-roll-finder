@@ -12,8 +12,33 @@ import { AppStateRepository } from '../../src/repositories/appStateRepository';
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 
 const openDatabase = jest.mocked(openDatabaseAsync);
-const FIRST_INSTALLATION = { manifestVersion: 'manifest-1', installedAt: '2026-12-13T00:00:00Z' };
-const SECOND_INSTALLATION = { manifestVersion: "manifest-'2", installedAt: '2026-12-14T00:00:00Z' };
+const FIRST_INSTALLATION = {
+  manifestVersion: 'version-1',
+  fileName: 'manifest-1-0.db',
+  fileBytes: 4096,
+  installedAt: '2026-12-13T00:00:00Z',
+};
+const SECOND_INSTALLATION = {
+  manifestVersion: "version-'2",
+  fileName: 'manifest-2-0.db',
+  fileBytes: 8192,
+  installedAt: '2026-12-14T00:00:00Z',
+};
+// The schema that version 1 of the app database shipped with. Do not update it.
+const SHIPPED_VERSION_1 = {
+  version: 1,
+  sql: `
+    CREATE TABLE app_settings (entry_key TEXT NOT NULL PRIMARY KEY, entry_value TEXT NOT NULL);
+    CREATE TABLE transient_state_entries (
+      entry_key TEXT NOT NULL PRIMARY KEY, entry_value TEXT NOT NULL
+    );
+    CREATE TABLE manifest_installations (
+      installation_id INTEGER PRIMARY KEY CHECK (installation_id = 1),
+      manifest_version TEXT NOT NULL,
+      installed_at TEXT NOT NULL
+    );
+  `,
+};
 
 let directory: string;
 const connections = new Set<DatabaseSync>();
@@ -76,19 +101,79 @@ describe('application SQLite database', () => {
     expect(openDatabase).toHaveBeenCalledWith('app-state.db', { useNewConnection: true });
     expect(await database.getFirstAsync('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 });
     expect(await database.getFirstAsync('PRAGMA busy_timeout')).toEqual({ timeout: 5000 });
-    expect(await getVersions(database)).toEqual([1]);
+    expect(await getVersions(database)).toEqual([1, 2]);
 
     const repository = new AppStateRepository(database);
-    expect(await repository.getManifestInstallation()).toBeNull();
+    expect(await repository.listManifestInstallations()).toEqual([]);
     await repository.writeEntry('settings', 'display', 'large');
-    await repository.recordManifestInstallation(FIRST_INSTALLATION);
+    const added = await repository.addManifestInstallation(FIRST_INSTALLATION);
+    expect(added).toEqual({ ...FIRST_INSTALLATION, installationId: 1, newerVersion: null });
     await database.closeAsync();
 
     const reopened = await openAppDatabase();
     const reopenedRepository = new AppStateRepository(reopened);
-    expect(await getVersions(reopened)).toEqual([1]);
+    expect(await getVersions(reopened)).toEqual([1, 2]);
     expect(await reopenedRepository.readEntry('settings', 'display')).toBe('large');
-    expect(await reopenedRepository.getManifestInstallation()).toEqual(FIRST_INSTALLATION);
+    expect(await reopenedRepository.listManifestInstallations()).toEqual([added]);
+  });
+
+  it('upgrades version 1, dropping the installation without a file and keeping everything else', async () => {
+    const database = connect('app-state.db');
+    await migrateAppDatabase(database, [SHIPPED_VERSION_1]);
+    const repository = new AppStateRepository(database);
+    await repository.writeEntry('settings', 'display', 'large');
+    await repository.writeEntry('transientState', 'download', 'in progress');
+    await database.runAsync(
+      "INSERT INTO manifest_installations VALUES (1, 'version-0', '2026-12-12T00:00:00Z')",
+    );
+
+    // Fail after the new schema is in place but before the migration is recorded.
+    const run = database.runAsync.bind(database);
+    database.runAsync = () => Promise.reject(new Error('interrupted'));
+    await expect(migrateAppDatabase(database)).rejects.toThrow('interrupted');
+    database.runAsync = run;
+    expect(await getVersions(database)).toEqual([1]);
+    expect(await database.getAllAsync('SELECT * FROM manifest_installations')).toEqual([
+      { installation_id: 1, manifest_version: 'version-0', installed_at: '2026-12-12T00:00:00Z' },
+    ]);
+    await database.closeAsync();
+
+    const upgraded = await openAppDatabase();
+    const upgradedRepository = new AppStateRepository(upgraded);
+    expect(await getVersions(upgraded)).toEqual([1, 2]);
+    expect(await upgradedRepository.listManifestInstallations()).toEqual([]);
+    expect(await upgradedRepository.readEntry('settings', 'display')).toBe('large');
+    expect(await upgradedRepository.readEntry('transientState', 'download')).toBe('in progress');
+    const columns = await upgraded.getAllAsync<{ name: string }>(
+      "SELECT name FROM pragma_table_info('manifest_installations') ORDER BY cid",
+    );
+    expect(columns.map(({ name }) => name)).toEqual([
+      'installation_id',
+      'manifest_version',
+      'file_name',
+      'file_bytes',
+      'installed_at',
+      'newer_version',
+    ]);
+  });
+
+  it('keeps installation history newest first and changes only the selected row', async () => {
+    const repository = new AppStateRepository(await openAppDatabase());
+    const first = await repository.addManifestInstallation(FIRST_INSTALLATION);
+    await repository.setNewerManifestVersion(first.installationId, "version-'2");
+    const second = await repository.addManifestInstallation(SECOND_INSTALLATION);
+    const outdated = { ...first, newerVersion: "version-'2" };
+    expect(await repository.listManifestInstallations()).toEqual([second, outdated]);
+
+    // The same version can be installed again, but two rows can never share a file.
+    await expect(repository.addManifestInstallation(SECOND_INSTALLATION)).rejects.toThrow('UNIQUE');
+    const repaired = await repository.addManifestInstallation({
+      ...SECOND_INSTALLATION,
+      fileName: 'manifest-3-0.db',
+    });
+    await repository.setNewerManifestVersion(first.installationId, null);
+    await repository.deleteManifestInstallation(second.installationId);
+    expect(await repository.listManifestInstallations()).toEqual([repaired, first]);
   });
 
   it('rolls back schema changes, data changes and migration records, then retries the upgrade', async () => {
@@ -139,7 +224,7 @@ describe('application SQLite database', () => {
     await expect(migrateAppDatabase(opener)).rejects.toThrow('database is locked');
     await writer.execAsync('ROLLBACK');
     await migrateAppDatabase(opener);
-    expect(await getVersions(opener)).toEqual([1]);
+    expect(await getVersions(opener)).toEqual([1, 2]);
   });
 
   it('rejects invalid migration sequences before touching the database', async () => {
@@ -153,13 +238,13 @@ describe('application SQLite database', () => {
   it('rejects a newer schema, closes the failed connection and preserves its contents', async () => {
     const database = await openAppDatabase();
     await new AppStateRepository(database).writeEntry('settings', 'display', 'large');
-    await database.runAsync('INSERT INTO schema_migrations (version) VALUES (?)', 2);
+    await database.runAsync('INSERT INTO schema_migrations (version) VALUES (?)', 3);
     await database.closeAsync();
 
     await expect(openAppDatabase()).rejects.toThrow('unsupported migration history');
     expect(connections.size).toBe(0);
     const reopened = connect('app-state.db');
-    expect(await getVersions(reopened)).toEqual([1, 2]);
+    expect(await getVersions(reopened)).toEqual([1, 2, 3]);
     expect(await new AppStateRepository(reopened).readEntry('settings', 'display')).toBe('large');
   });
 
@@ -192,7 +277,7 @@ describe('application SQLite database', () => {
     const repository = new AppStateRepository(database);
     await repository.writeEntry('settings', 'display', 'large');
     await repository.writeEntry('transientState', 'download', 'in progress');
-    await repository.recordManifestInstallation(FIRST_INSTALLATION);
+    await repository.addManifestInstallation(FIRST_INSTALLATION);
 
     const firstManifest = connect('manifest.db');
     await firstManifest.execAsync('CREATE TABLE fixture_game_records (id INTEGER PRIMARY KEY);');
@@ -204,15 +289,17 @@ describe('application SQLite database', () => {
     await secondManifest.closeAsync();
     const manifestBytes = readFileSync(join(directory, 'manifest.db'));
 
-    await repository.recordManifestInstallation(SECOND_INSTALLATION);
+    await repository.addManifestInstallation(SECOND_INSTALLATION);
     await repository.clearTransientState();
     await database.closeAsync();
     const reopened = await openAppDatabase();
     const reopenedRepository = new AppStateRepository(reopened);
-    expect(await reopenedRepository.getManifestInstallation()).toEqual(SECOND_INSTALLATION);
+    expect((await reopenedRepository.listManifestInstallations())[0]).toMatchObject(
+      SECOND_INSTALLATION,
+    );
     expect(await reopenedRepository.readEntry('settings', 'display')).toBe('large');
     expect(await reopenedRepository.readEntry('transientState', 'download')).toBeNull();
-    expect(await getVersions(reopened)).toEqual([1]);
+    expect(await getVersions(reopened)).toEqual([1, 2]);
     expect(readFileSync(join(directory, 'manifest.db'))).toEqual(manifestBytes);
   });
 });

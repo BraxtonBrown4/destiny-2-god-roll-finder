@@ -25,6 +25,22 @@ const APP_MIGRATIONS: readonly AppMigration[] = [
       );
     `,
   },
+  {
+    // A version 1 row names no file, so it cannot identify a usable Manifest. Keeping it would
+    // report game data that cannot be opened. No released code wrote one.
+    version: 2,
+    sql: `
+      DROP TABLE manifest_installations;
+      CREATE TABLE manifest_installations (
+        installation_id INTEGER PRIMARY KEY,
+        manifest_version TEXT NOT NULL,
+        file_name TEXT NOT NULL UNIQUE,
+        file_bytes INTEGER NOT NULL CHECK (file_bytes > 0),
+        installed_at TEXT NOT NULL,
+        newer_version TEXT
+      );
+    `,
+  },
 ];
 
 /** Apply pending migrations and record their versions atomically on a dedicated connection. */
