@@ -93,7 +93,10 @@ export interface WeaponPlug {
   readonly isDummy: boolean | null;
 }
 
-/** What a socket holds. `other` covers every unrecognized or mixed socket. */
+/**
+ * What a socket holds, from the categories of its plugs. `other` covers every unrecognized or mixed
+ * socket. Plugs without a usable category are ignored, so one bad plug cannot hide a trait column.
+ */
 export type SocketRole = keyof typeof SOCKET_ROLE_CATEGORIES | 'other';
 
 /** One socket of one weapon version. A roll takes at most one plug from each socket. */
