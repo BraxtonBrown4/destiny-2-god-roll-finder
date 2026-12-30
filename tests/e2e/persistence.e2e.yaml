@@ -1,19 +1,33 @@
 appId: dev.godrollfinder.persistencesmoke
 ---
+# Hosted simulators can need longer than the default 17-second lookup after a launch or tap.
 - launchApp:
     clearState: true
-- assertVisible: '^Native persistence smoke$'
+- extendedWaitUntil:
+    visible: '^Native persistence smoke$'
+    timeout: 60000
 - tapOn: '^2[.] Verify after relaunch$'
+- extendedWaitUntil:
+    visible: '(?s)^(PASS|FAIL): .*'
+    timeout: 60000
 - assertVisible: '(?s)^FAIL: .*no such table: smoke_entries.*'
 - takeScreenshot: empty
 - tapOn: '^1[.] Seed fixture$'
-- assertVisible: '^PASS: row committed, rollback verified, file written[.]$'
+# Wait for PASS only. The previous FAIL text can still be on screen just after the tap.
+- extendedWaitUntil:
+    visible: '^PASS: row committed, rollback verified, file written[.]$'
+    timeout: 60000
 - takeScreenshot: seeded
 - stopApp
 - launchApp:
     clearState: false
-- assertVisible: '^Choose a smoke step[.]$'
+- extendedWaitUntil:
+    visible: '^Choose a smoke step[.]$'
+    timeout: 60000
 - tapOn: '^2[.] Verify after relaunch$'
+- extendedWaitUntil:
+    visible: '(?s)^(PASS|FAIL): .*'
+    timeout: 60000
 - assertVisible: '^PASS: committed row and file bytes persisted; rollback stayed absent[.]$'
 - takeScreenshot: persisted
 - tapOn: '^3[.] Check read-only Manifest$'

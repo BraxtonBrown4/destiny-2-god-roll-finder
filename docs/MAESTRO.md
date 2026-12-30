@@ -65,7 +65,9 @@ at the first failed device. Cancelling a hosted run skips the remaining devices.
 - [Persistence](../tests/e2e/persistence.e2e.yaml) requires a missing table before seeding,
   checks transaction and file creation, then verifies the committed row, absent rollback
   row and exact bytes after a process restart without clearing data. It ends with the read-only
-  Manifest check, which allows up to 60 seconds and accepts only its pass message.
+  Manifest check, which accepts only its pass message. Each launch and each step allows up to
+  60 seconds for its text, because hosted simulators sometimes exceeded Maestro's 17-second
+  default. A missing or wrong result still fails the flow, and nothing is retried.
 
 Each hosted device has its own artifact, named `native-<model>-<attempt>-<sha>`.
 Inspect the printed evidence directory or seven-day Actions artifacts for run logs,
