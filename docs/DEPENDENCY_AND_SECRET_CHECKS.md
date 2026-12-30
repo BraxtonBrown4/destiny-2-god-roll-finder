@@ -68,9 +68,9 @@ scanner license is required.
 transitive dependencies without an active exception. The scoped overrides in
 [`package.json`](../package.json) are:
 
-- Expo `@expo/fingerprint@0.22.0` uses `minimatch@11.0.12`.
+- Expo `@expo/fingerprint@0.22.0` uses `minimatch@11.0.31`.
 - `@jest/reporters@30.5.2`, `jest-config@30.5.2` and `jest-runtime@30.5.2` each use `glob@14.0.9`.
-- `babel-plugin-istanbul` uses `test-exclude@8.0.0`, with `glob@14.0.9` and `minimatch@11.0.12` scoped
+- `babel-plugin-istanbul` uses `test-exclude@8.0.0`, with `glob@14.0.9` and `minimatch@11.0.31` scoped
   to that subtree. The older `test-exclude` required callable CommonJS APIs and failed when only
   its `glob` dependency was overridden.
 - Unaffected lint consumers continue to use `minimatch@3.1.5` as resolved by the lockfile.
