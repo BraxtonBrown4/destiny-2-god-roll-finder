@@ -95,6 +95,21 @@ database before replacing or deleting the file, and use a new filename for each 
 Only UTF-8 databases can be attached. Confirm the real Manifest's encoding before its first permitted
 use.
 
+### Weapon data contracts
+
+[weaponModels.ts](src/repositories/weaponModels.ts) defines the in-memory weapon models and the
+`DefinitionRepository` contract that the mapping code uses. `ManifestDefinitionRepository` implements
+it over an injected `ManifestReader`. It reads any number of definitions by hash with one bound query
+and reports each as `found`, `missing` or `malformed`, so one damaged row does not fail the others.
+Fields inside a found definition are still unchecked. Read them with
+[jsonFields.ts](src/utils/jsonFields.ts).
+
+Hashes are unsigned in the app and signed 32-bit row ids in the Manifest. Convert them only through
+[bungieHash.ts](src/utils/bungieHash.ts). Every assumed Bungie number, table name and category string
+belongs in [manifestSchema.ts](src/constants/manifestSchema.ts). They remain unverified until the
+[private check](docs/MANIFEST_FIXTURES.md#private-check). Unrecognized values stay `unknown`, `other`
+or null.
+
 ## Bootstrap decisions
 
 Use free local tooling and standard GitHub-hosted CI for this public repository. The target is zero

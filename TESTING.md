@@ -65,6 +65,10 @@ checks refused writes, unchanged bytes and directory contents, invalid and missi
 when the attachment is writable, and closing. Node's SQLite enables URI filenames itself, so this
 suite cannot show that the iOS build flag works. The native smoke below checks that.
 
+The [synthetic Manifest fixtures](docs/MANIFEST_FIXTURES.md) supply weapon definitions with invented
+names and hashes, plus hand-written expected results. They are built in a temporary folder and opened
+through `ManifestDatabase`. Use them for every weapon query and mapping test.
+
 `npm run test:ci` runs Jest noninteractively and measures application source under `src/`. It prints
 coverage and writes `coverage/coverage-summary.json` and `coverage/lcov.info`. The approved 80%
 new-code coverage target and exclusions are tracked in

@@ -93,7 +93,10 @@ export interface WeaponPlug {
   readonly isDummy: boolean | null;
 }
 
-/** What a socket holds. `other` covers every unrecognized or mixed socket. */
+/**
+ * What a socket holds, from the categories of its plugs. `other` covers every unrecognized or mixed
+ * socket. Plugs without a usable category are ignored, so one bad plug cannot hide a trait column.
+ */
 export type SocketRole = keyof typeof SOCKET_ROLE_CATEGORIES | 'other';
 
 /** One socket of one weapon version. A roll takes at most one plug from each socket. */
@@ -101,7 +104,16 @@ export interface WeaponSocket {
   /** The zero-based position in the weapon's socket list. */
   readonly index: number;
   readonly role: SocketRole;
-  /** 1 for the first trait socket, 2 for the second and so on. Null for every other role. */
+  /**
+   * 1 for the first trait socket, 2 for the second and so on. Null for every other role, and for a
+   * trait socket that follows one that might itself be a trait socket, because a guessed column
+   * could match an impossible roll. An earlier socket raises that doubt when its role is `other` and
+   * either:
+   * - it holds a trait plug, or
+   * - none of its plugs has a usable category, and it lists a plug or is not complete.
+   *
+   * An earlier socket that is complete and empty, or has any other role, does not.
+   */
   readonly traitColumn: number | null;
   /**
    * Each hash appears once. Randomized plugs come first, then reusable, then initial, and each
