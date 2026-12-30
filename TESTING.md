@@ -243,7 +243,8 @@ platform validation, Gitleaks and Sonar must pass even for a permitted skip.
 The `macOS checks` job starts only after `Validation (Linux)` passes. The native build starts only
 after a job in its own workflow passes the same steps. Neither waits for Gitleaks or Sonar.
 `Validation (macOS)` is a Linux job that always runs and passes only when `Validation (Linux)` and
-`macOS checks` both succeeded, because GitHub counts a skipped required job as success. A failed npm audit blocks a PR only under the
+`macOS checks` both succeeded, because GitHub counts a skipped required job as success. A failed
+npm audit blocks a PR only under the
 [audit policy](docs/DEPENDENCY_AND_SECRET_CHECKS.md#npm-audits).
 
 If the branch falls behind, fetch the latest base and run

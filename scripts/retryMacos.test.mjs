@@ -328,6 +328,49 @@ const runGate = (job, name, lines, env) => {
 const passes = (...args) => runGate(...args).status === 0;
 const results = ['success', 'failure', 'cancelled', 'skipped', ''];
 
+test('triggers, permissions and other workflow-level settings match exactly', () => {
+  const pullRequest = `  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+`;
+  const expected = {
+    'pr-validation.yml': `name: PR validation
+
+on:
+  push:
+    branches: [main]
+${pullRequest}
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-validation-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+`,
+    'native-smoke.yml': `name: Native smoke
+on:
+${pullRequest}permissions:
+  contents: read
+concurrency:
+  group: native-smoke-\${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+`,
+  };
+  for (const [file, text] of Object.entries(expected)) {
+    const [settings, jobs] = readFileSync(new URL(file, workflows), 'utf8').split(/^jobs:\n/m);
+    assert.equal(settings, text, file);
+    // Workflow-level keys can also follow the jobs.
+    assert.doesNotMatch(jobs, /^\S/m, file);
+  }
+});
+
+test('no step in the native select, build, simulator or gate jobs tolerates a failure', () => {
+  for (const id of ['select', 'build', 'simulator', 'gate'])
+    for (const step of nativeJobs[id].steps) assert.doesNotMatch(step, /continue-on-error/, id);
+});
+
 test('job names, order, runners and conditions match the reviewed graph', () => {
   const keys = (jobs) =>
     Object.fromEntries(
