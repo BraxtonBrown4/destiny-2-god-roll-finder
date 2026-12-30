@@ -34,12 +34,12 @@
 
 ## Owner-approved batches
 
-The owner can approve a batch: a written plan that lists its tickets, PRs and file ownership. The approval covers only that plan and ends with it. All other work keeps the per-ticket plan and merge approvals.
+The owner can approve a batch: a written plan that lists its tickets and PRs. The approval covers only that plan and ends with it. All other work keeps the per-ticket approvals.
 
 - Run at most four implementation lanes at once. Each file has one owning agent at a time.
 - A PR can cover several tickets when the plan groups them. Name the branch after one of its issues and link every ticket.
-- The coordinator can merge the batch's PRs without asking again, once both reviewers approve and all required checks pass on the current head.
-- The owner keeps the final say on important decisions. Stop and ask about scope or product changes, dependencies or permissions the plan does not list, data-loss risk, weaker safety, or changes to GitHub's required checks.
+- The coordinator can merge the batch's PRs without asking again, once both reviewers approve and all required checks pass.
+- The owner keeps the final say on important decisions. Stop and ask about scope or product changes, new permissions, dependencies the plan does not list, data-loss risk, weaker safety, or changes to GitHub's required checks.
 
 ## Review sequence for every PR
 
@@ -47,7 +47,7 @@ The owner can approve a batch: a written plan that lists its tickets, PRs and fi
 2. Two independent reviewers check it. Neither is an author. The first covers correctness, data safety and failure cases. The second covers acceptance criteria, test strength, simplicity, standards and documentation.
 3. A worker fixes every blocking and should-fix finding, adding a failing test first where possible. Fix minor findings when cheap and record the rest.
 4. Both reviewers check the new version. Repeat until both approve. After three rounds without agreement, stop and ask the owner.
-5. The coordinator reads the result, pushes once and waits for all required checks. Then it merges within an approved batch, or asks the owner for merge approval.
+5. The coordinator reads the result, pushes once and waits for all required checks. It merges only with owner approval, given for that PR or through an approved batch.
 
 Review locally before pushing where possible, because each push can cost a full macOS run.
 
@@ -67,5 +67,5 @@ Review locally before pushing where possible, because each push can cost a full 
 - Verify fresh passing checks on the current head and base, complete acceptance-criteria evidence and technical review before merging or recommending a merge. If evidence becomes incomplete, update the PR and withhold the merge recommendation; do not switch it to draft. Never merge with missing, pending, failed or stale required checks.
 - Use the PR template as guidance. Include commands, results, documentation changes and security findings. Use `Closes #N` for completed tickets and `Refs #N` for interim work. Never claim tests were run when they were not.
 - Run applicable existing checks, including `git diff --check`, and `npm run validate` once established. For changed application code, include relevant positive, negative and edge-case tests. Report missing or unavailable checks and distinguish cloud bundling, simulators and real-device evidence.
-- Do not enable auto-merge, close issues prematurely or change repository protections. Owner approval is required for each merge, given for that PR or through an approved batch. The coordinator may merge a pull request only with that approval and after all required checks pass on its current head. Subagents never merge. Completed tickets close through their final PR; post-merge-only verification must be recorded before closing manually.
+- Do not enable auto-merge, close issues prematurely or change repository protections. Merge only under step 5 of the [review sequence](#review-sequence-for-every-pr), with all required checks passing on the current head. Subagents never merge. Completed tickets close through their final PR; post-merge-only verification must be recorded before closing manually.
 - Return the PR URL, changed files, AC evidence, checks and unresolved blockers. Review-only GitHub changes need not be checked out locally. After an approved merge, remove a worktree or local branch only after confirming no uncommitted or unmerged work would be lost.
