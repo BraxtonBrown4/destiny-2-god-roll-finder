@@ -58,10 +58,9 @@ changes and version records together. Append each new version to the migration l
 editing versions that have shipped. An unsupported migration history causes initialization to fail.
 
 `AppStateRepository` keeps preferences in `app_settings`, disposable operation entries in
-`transient_state_entries`, and the last successful activation in `manifest_installations`.
-The future installer replaces only the separate game data file and calls
-`recordManifestInstallation` after activation succeeds. It can clear transient entries independently
-of settings. Migrations run against `app-state.db`.
+`transient_state_entries`, and activated Manifest files in `manifest_installations`, newest first.
+Migrations run against `app-state.db`. Version 2 rebuilt `manifest_installations` as history rows
+and dropped any version 1 row, because it named no file.
 
 `schema_migrations` tracks the application database schema version. The app version comes from
 Expo's [app configuration](app.json) and the installed Manifest version comes from Bungie via
@@ -94,6 +93,30 @@ database before replacing or deleting the file, and use a new filename for each 
 
 Only UTF-8 databases can be attached. Confirm the real Manifest's encoding before its first permitted
 use.
+
+### Installation and recovery
+
+[ManifestStore](src/services/manifestStore.ts) owns the installed files in `Documents/manifests/`.
+The app creates one store and calls `recover` before it downloads or reads anything.
+
+- **Install:** extract to a new file, check its size, integrity, required tables and items through
+  `ManifestDatabase`, then insert its row. That single statement is the activation. Files are never
+  swapped or renamed.
+- **Switch:** new reads use the new database at once. The old one closes after its active reads
+  finish. Its file stays until the new one opens on the next launch.
+- **Recover:** delete database files without a row and leftover archives, then open the newest usable
+  installation and remove older ones. A newer installation that failed keeps its row and file,
+  because the cause may be temporary. The next successful installation replaces it.
+- **Failures:** if the insert reports an error, the store reads the rows back. When that fails too,
+  it keeps the file and the next launch decides. If the rows cannot be read, `recover` rejects and
+  deletes no installed file. Settings are never touched.
+- **Concurrency:** `install` returns `busy` during another installation or recovery. `recover` waits
+  for a running installation when no Manifest is open.
+
+`newer_version` records a known update on the active row, so the warning survives a relaunch and a
+fallback. A new installation starts without one. The required table names in
+[ManifestSchemaRepository](src/repositories/manifestSchemaRepository.ts) are unverified until a
+permitted check against a real Manifest.
 
 ## Bootstrap decisions
 

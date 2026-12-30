@@ -65,6 +65,13 @@ checks refused writes, unchanged bytes and directory contents, invalid and missi
 when the attachment is writable, and closing. Node's SQLite enables URI filenames itself, so this
 suite cannot show that the iOS build flag works. The native smoke below checks that.
 
+The [Manifest store integration suite](tests/integration/manifestStore.integration.test.ts)
+substitutes the Expo SQLite and FileSystem bridges with real SQLite and real files, and copies a
+synthetic database in place of ZIP extraction. It lists every native step of an installation and of
+a recovery, interrupts each one with an error and with a simulated crash, then relaunches and checks
+the active version, remaining files and settings. It does not cover iOS file behavior, power loss,
+real termination or the time a full integrity check takes on a device.
+
 `npm run test:ci` runs Jest noninteractively and measures application source under `src/`. It prints
 coverage and writes `coverage/coverage-summary.json` and `coverage/lcov.info`. The approved 80%
 new-code coverage target and exclusions are tracked in
