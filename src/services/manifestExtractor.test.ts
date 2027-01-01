@@ -20,7 +20,8 @@ import { setImmediate as nextTask } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
 
-import { ManifestExtractor, type ExtractionProgress } from './manifestExtractor';
+import { ManifestExtractor } from './manifestExtractor';
+import type { ManifestInstallProgress } from './manifestStore';
 
 jest.mock('expo-file-system', () => ({
   File: jest.fn(),
@@ -42,7 +43,7 @@ const { File: mockFile, Paths: mockPaths } = jest.requireMock<{
 let root: string;
 let archiveUri: string;
 let targetUri: string;
-let progress: ExtractionProgress[];
+let progress: ManifestInstallProgress[];
 /** Every native call in order, as `operation:mode`. A test can fail a call or change its result. */
 let calls: string[];
 let handles: DiskHandle[];

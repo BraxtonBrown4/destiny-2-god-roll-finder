@@ -26,15 +26,20 @@ export interface ManifestInstallProgress {
   totalBytes: number;
 }
 
-/** Unpacks the one database in an archive to a file that does not exist yet. */
+/** The outcome of an extraction. Failures contain no native details. */
+export type ManifestExtraction =
+  { status: 'extracted'; bytes: number } | { status: 'failed'; reason: ManifestInstallFailure };
+
+/**
+ * Unpacks the one database in an archive to a file that does not exist yet. The caller owns the
+ * archive and, after success, the target. A failure removes only a target created by that call.
+ */
 export interface ManifestArchiveExtractor {
   extract(
     archiveUri: string,
     targetUri: string,
     onProgress: (progress: ManifestInstallProgress) => void,
-  ): Promise<
-    { status: 'extracted'; bytes: number } | { status: 'failed'; reason: ManifestInstallFailure }
-  >;
+  ): Promise<ManifestExtraction>;
 }
 
 /** A staged download with the version it was requested for. */
@@ -207,7 +212,8 @@ export class ManifestStore implements ManifestReader {
       .extract(archive.uri, file.uri, onProgress)
       .catch(() => ({ status: 'failed', reason: 'storage' }) as const);
     if (extraction.status === 'failed') {
-      this.logger.log('error', 'manifest.process', extraction.reason);
+      const failure = extraction.reason === 'invalid' ? 'malformed' : 'storage';
+      this.logger.log('error', 'manifest.process', failure);
       this.deleteDatabaseFile(fileName);
       return { status: 'failed', reason: extraction.reason };
     }

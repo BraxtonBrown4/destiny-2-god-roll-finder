@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
+import { zipSync } from 'fflate';
 import {
-  appendFileSync,
+  closeSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -14,15 +15,12 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 import { openAppDatabase } from '../../src/database/appDatabase';
 import { AppStateRepository } from '../../src/repositories/appStateRepository';
-import {
-  ManifestStore,
-  type ManifestArchive,
-  type ManifestArchiveExtractor,
-} from '../../src/services/manifestStore';
+import { ManifestExtractor } from '../../src/services/manifestExtractor';
+import { ManifestStore, type ManifestArchive } from '../../src/services/manifestStore';
 
 interface Fault {
   /** The 1-based native operation to interrupt, or the start of its name. */
@@ -40,6 +38,8 @@ const mockNative = {
   steps: [] as string[],
   faults: [] as Fault[],
   isDead: false,
+  availableDiskSpace: 0,
+  openFiles: new Set<number>(),
   step<T>(name: string, action: () => T): T {
     if (this.isDead) throw new Error('The process has ended.');
     this.steps.push(name);
@@ -68,7 +68,9 @@ jest.mock('expo-file-system', () => {
   class Entry {
     readonly path: string;
     constructor(...parts: (string | Entry)[]) {
-      this.path = path.join(...parts.map((part) => (typeof part === 'string' ? part : part.path)));
+      const [first, ...rest] = parts.map((part) => (typeof part === 'string' ? part : part.path));
+      const base = first?.startsWith('file:') ? url.fileURLToPath(first) : (first ?? '');
+      this.path = path.join(base, ...rest);
     }
     get uri() {
       return url.pathToFileURL(this.path).href;
@@ -90,6 +92,47 @@ jest.mock('expo-file-system', () => {
     get size() {
       return this.stats?.size ?? 0;
     }
+    create() {
+      mockNative.step(`create ${this.name}`, () => fs.writeFileSync(this.path, '', { flag: 'wx' }));
+    }
+    open(mode: string) {
+      return mockNative.step(`open ${this.name}`, () => {
+        const descriptor = fs.openSync(this.path, mode);
+        mockNative.openFiles.add(descriptor);
+        return new Handle(descriptor, this.name);
+      });
+    }
+  }
+  class Handle {
+    offset = 0;
+    constructor(
+      readonly descriptor: number,
+      readonly name: string,
+    ) {}
+    get size() {
+      return fs.fstatSync(this.descriptor).size;
+    }
+    async readBytes(length: number) {
+      await Promise.resolve();
+      return mockNative.step(`read ${this.name}`, () => {
+        const bytes = new Uint8Array(length);
+        const count = fs.readSync(this.descriptor, bytes, 0, length, this.offset);
+        this.offset += count;
+        return bytes.slice(0, count);
+      });
+    }
+    async writeBytes(bytes: Uint8Array) {
+      await Promise.resolve();
+      mockNative.step(`write ${this.name}`, () => {
+        this.offset += fs.writeSync(this.descriptor, bytes, 0, bytes.length, this.offset);
+      });
+    }
+    close() {
+      mockNative.step(`close ${this.name}`, () => {
+        fs.closeSync(this.descriptor);
+        mockNative.openFiles.delete(this.descriptor);
+      });
+    }
   }
   class Directory extends Entry {
     get exists() {
@@ -108,8 +151,13 @@ jest.mock('expo-file-system', () => {
   }
   return {
     File,
+    FileMode: { ReadOnly: 'r', WriteOnly: 'r+' },
     Directory,
     Paths: {
+      get availableDiskSpace() {
+        return mockNative.availableDiskSpace;
+      },
+      info: (uri: string) => ({ exists: fs.existsSync(url.fileURLToPath(uri)) }),
       get document() {
         return new Directory(mockNative.root, 'Documents');
       },
@@ -142,6 +190,13 @@ const FOREIGN_FILES = [
 const connections = new Set<DatabaseSync>();
 const roots: string[] = [];
 let archiveNumber = 0;
+
+// A deterministic sequence that deflate cannot shrink.
+const FILLER = new Uint8Array(40_000);
+for (let i = 0, state = 35; i < FILLER.length; i++) {
+  state = Math.imul(state, 1664525) + 1013904223;
+  FILLER[i] = state >>> 24;
+}
 
 const inRoot = (...parts: string[]) => join(mockNative.root, ...parts);
 const databaseFiles = () =>
@@ -180,33 +235,26 @@ function connect(filename: string): SQLiteDatabase {
   return bridge as unknown as SQLiteDatabase;
 }
 
-/** Copies a stand-in archive in two writes, so an interruption can leave a partial file. */
-const extractor: ManifestArchiveExtractor = {
-  async extract(archiveUri, targetUri, onProgress) {
-    const bytes = readFileSync(fileURLToPath(archiveUri));
-    const target = fileURLToPath(targetUri);
-    if (existsSync(target)) throw new Error('The target already exists.');
-    const half = Math.floor(bytes.length / 2);
-    await Promise.resolve();
-    mockNative.step('extract first half', () => writeFileSync(target, bytes.subarray(0, half)));
-    onProgress({ completedBytes: half, totalBytes: bytes.length });
-    await Promise.resolve();
-    mockNative.step('extract second half', () => appendFileSync(target, bytes.subarray(half)));
-    onProgress({ completedBytes: bytes.length, totalBytes: bytes.length });
-    return { status: 'extracted', bytes: bytes.length };
-  },
-};
-
-/** Stage a synthetic database under a name that ManifestDownloader would use. */
-function stage(version: string, sql = ''): ManifestArchive & { path: string } {
-  const path = inRoot(`Caches/manifest-1-${archiveNumber++}.content`);
+/** Build a synthetic Manifest. The filler does not compress, so its archive needs several chunks. */
+function createDatabase(version: string, sql = '') {
+  const path = inRoot('fixture.db');
   const sqlite = new DatabaseSync(path);
+  sqlite.exec('PRAGMA synchronous = OFF');
   sqlite.exec(
     TABLES.map((name) => `CREATE TABLE ${name} (id INTEGER PRIMARY KEY, json BLOB);`).join(''),
   );
-  sqlite.prepare(`INSERT INTO ${TABLES[0]} VALUES (1, ?)`).run(version);
+  sqlite.prepare(`INSERT INTO ${TABLES[0]} VALUES (1, ?), (2, ?)`).run(version, FILLER);
   sqlite.exec(sql);
   sqlite.close();
+  const bytes = readFileSync(path);
+  rmSync(path);
+  return bytes;
+}
+
+/** Stage a file as the downloader would. */
+function stageFile(version: string, bytes: Uint8Array): ManifestArchive & { path: string } {
+  const path = inRoot(`Caches/manifest-1-${archiveNumber++}.content`);
+  writeFileSync(path, bytes);
   const discard = () => {
     try {
       mockNative.step('discard', () => rmSync(path));
@@ -218,6 +266,11 @@ function stage(version: string, sql = ''): ManifestArchive & { path: string } {
   return { path, uri: pathToFileURL(path).href, version, discard };
 }
 
+/** Stage a real ZIP archive that contains the given file, or a synthetic Manifest. */
+const stage = (version: string, content: Uint8Array = createDatabase(version)) =>
+  stageFile(version, zipSync({ 'fixture.content': content }));
+
+const extractor = new ManifestExtractor();
 const log = jest.fn();
 const ignoreProgress = () => {};
 
@@ -230,6 +283,8 @@ async function launch() {
 function terminate() {
   for (const sqlite of connections) sqlite.close();
   connections.clear();
+  for (const descriptor of mockNative.openFiles) closeSync(descriptor);
+  mockNative.openFiles.clear();
   mockNative.isDead = false;
   mockNative.faults = [];
   mockNative.steps = [];
@@ -276,6 +331,7 @@ async function installAndRelaunch(version: string) {
 
 beforeEach(() => {
   createRoot();
+  mockNative.availableDiskSpace = 2 ** 40;
   log.mockClear();
   jest
     .mocked(openDatabaseAsync)
@@ -297,8 +353,8 @@ describe('Manifest store', () => {
     expect(await store.recover()).toBeNull();
     await expect(store.readAll('SELECT 1')).rejects.toMatchObject({ reason: 'unavailable' });
 
-    const archive = stage('version-1');
-    const bytes = readFileSync(archive.path);
+    const bytes = createDatabase('version-1');
+    const archive = stage('version-1', bytes);
     const progress = jest.fn();
     const startedAt = Date.now();
     const result = await store.install(archive, progress);
@@ -349,41 +405,79 @@ describe('Manifest store', () => {
     expect((await relaunch()).installation).toEqual(last.installation);
   });
 
-  it.each(['invalid', 'storage'] as const)(
-    'passes on an extraction failure as %s and removes the partial file',
-    async (reason) => {
+  it.each([
+    {
+      problem: 'corrupt',
+      reason: 'invalid',
+      failure: 'malformed',
+      stageProblem: () => {
+        const archive = stage('version-2');
+        const bytes = readFileSync(archive.path);
+        bytes[bytes.length >> 1] = (bytes[bytes.length >> 1] ?? 0) ^ 1;
+        writeFileSync(archive.path, bytes);
+        return archive;
+      },
+    },
+    {
+      problem: 'truncated',
+      reason: 'invalid',
+      failure: 'malformed',
+      stageProblem: () => {
+        const archive = stage('version-2');
+        writeFileSync(archive.path, readFileSync(archive.path).subarray(0, -1));
+        return archive;
+      },
+    },
+    {
+      problem: 'not an archive',
+      reason: 'invalid',
+      failure: 'malformed',
+      stageProblem: () => stageFile('version-2', createDatabase('version-2')),
+    },
+    {
+      problem: 'larger than the free space',
+      reason: 'storage',
+      failure: 'storage',
+      stageProblem: () => {
+        mockNative.availableDiskSpace = 1;
+        return stage('version-2');
+      },
+    },
+  ])(
+    'keeps the old version when the new archive is $problem',
+    async ({ reason, failure, stageProblem }) => {
       const { store, installation } = await installAndRelaunch('version-1');
-      const archive = stage('version-2');
-      const extract = jest.spyOn(extractor, 'extract').mockImplementationOnce((...args) => {
-        writeFileSync(fileURLToPath(args[1]), 'partial');
-        return Promise.resolve({ status: 'failed', reason });
-      });
+      const archive = stageProblem();
       expect(await store.install(archive, ignoreProgress)).toEqual({ status: 'failed', reason });
-      extract.mockRestore();
+      expect(log.mock.calls).toEqual([['error', 'manifest.process', failure]]);
       expect(await readItem(store)).toBe('version-1');
       expect(ownedFiles()).toEqual([installation?.fileName]);
       expect(existsSync(archive.path)).toBe(false);
+      expect((await relaunch()).installation).toEqual(installation);
     },
   );
 
+  it('treats an extractor that rejects as a storage failure', async () => {
+    const { store, installation } = await installAndRelaunch('version-1');
+    const spy = jest.spyOn(extractor, 'extract').mockRejectedValueOnce(new Error('private'));
+    expect(await store.install(stage('version-2'), ignoreProgress)).toEqual({
+      status: 'failed',
+      reason: 'storage',
+    });
+    spy.mockRestore();
+    expect(await readItem(store)).toBe('version-1');
+    expect(ownedFiles()).toEqual([installation?.fileName]);
+  });
+
   it.each([
-    {
-      problem: 'is not a database',
-      damage: (path: string) => writeFileSync(path, 'Synthetic text. '.repeat(500)),
-    },
+    { problem: 'is not a database', content: () => Buffer.from('Synthetic text. '.repeat(500)) },
     {
       problem: 'lacks a required table',
-      damage: (path: string) => {
-        const sqlite = new DatabaseSync(path);
-        sqlite.exec(`DROP TABLE ${TABLES[1]}`);
-        sqlite.close();
-      },
+      content: () => createDatabase('version-2', `DROP TABLE ${TABLES[1]}`),
     },
-  ])('rejects an archive whose content $problem', async ({ damage }) => {
+  ])('rejects an archive whose content $problem', async ({ content }) => {
     const { store, installation } = await installAndRelaunch('version-1');
-    const archive = stage('version-2');
-    damage(archive.path);
-    expect(await store.install(archive, ignoreProgress)).toEqual({
+    expect(await store.install(stage('version-2', content()), ignoreProgress)).toEqual({
       status: 'failed',
       reason: 'invalid',
     });
@@ -519,7 +613,7 @@ describe('Manifest recovery', () => {
     const { store, appState } = await launch();
     // This is a valid Manifest, so only its name and location can rule it out.
     const outside = inRoot('Documents/outside.db');
-    cpSync(stage('outside').path, outside);
+    writeFileSync(outside, createDatabase('outside'));
     const { length: fileBytes } = readFileSync(outside);
     await appState.addManifestInstallation({
       manifestVersion: 'version-1',
@@ -638,7 +732,7 @@ describe('known newer version', () => {
   it('stays known after a failed update and reports a failed save', async () => {
     const { store } = await installAndRelaunch('version-1');
     await store.setNewerVersion('version-2');
-    const archive = stage('version-2', `DELETE FROM ${TABLES[0]}`);
+    const archive = stage('version-2', createDatabase('version-2', `DELETE FROM ${TABLES[0]}`));
     expect(await store.install(archive, ignoreProgress)).toMatchObject({ status: 'failed' });
 
     mockNative.faults = [{ at: 'run UPDATE', when: 'before', isCrash: false }];
@@ -698,7 +792,7 @@ describe('interrupted operations', () => {
     await store.recover();
     const failedClose = { at: 'close :memory:', when: 'before', isCrash: false } as const;
     mockNative.faults = [failedClose, failedClose];
-    const invalid = stage('version-1', `DELETE FROM ${TABLES[0]}`);
+    const invalid = stage('version-1', createDatabase('version-1', `DELETE FROM ${TABLES[0]}`));
     expect(await store.install(invalid, ignoreProgress)).toMatchObject({ reason: 'invalid' });
     expect(ownedFiles()).toHaveLength(1);
     // Recovery in the same process must not delete a file that may still be open.
@@ -803,9 +897,11 @@ describe('interrupted operations', () => {
           await verifyRelaunch(expected);
         },
       );
-      for (const name of ['create', 'extract', 'open', 'query SELECT quick_check', 'run INSERT']) {
+      for (const name of ['create', 'read', 'open', 'query SELECT quick_check', 'run INSERT']) {
         expect(steps.some((step) => step.startsWith(name))).toBe(true);
       }
+      // Several writes let an interruption leave a partly extracted file.
+      expect(steps.filter((step) => step.startsWith('write')).length).toBeGreaterThan(2);
     },
     120_000,
   );

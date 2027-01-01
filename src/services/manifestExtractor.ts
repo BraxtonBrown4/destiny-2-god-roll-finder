@@ -1,6 +1,12 @@
 import { File, FileMode, Paths, type FileHandle } from 'expo-file-system';
 import { Gunzip } from 'fflate';
 
+import type {
+  ManifestArchiveExtractor,
+  ManifestExtraction,
+  ManifestInstallProgress,
+} from './manifestStore';
+
 const MAX_DATABASE_BYTES = 1024 * 1024 * 1024;
 /** Left free so that the app and iOS can still write their own files. */
 const RESERVED_DISK_BYTES = 50 * 1024 * 1024;
@@ -23,16 +29,6 @@ const DEFLATED = 8;
 const DESCRIPTOR_FLAG = 0x0008;
 /** Compression level hints, data descriptor and UTF-8 name. Other flags mean encrypted or patched data. */
 const SUPPORTED_FLAGS = 0x0006 | DESCRIPTOR_FLAG | 0x0800;
-
-/** Database bytes written so far and the size that the archive declares. */
-export interface ExtractionProgress {
-  completedBytes: number;
-  totalBytes: number;
-}
-
-/** Failures contain no native details. Invalid archives need a new download. */
-export type ManifestExtraction =
-  { status: 'extracted'; bytes: number } | { status: 'failed'; reason: 'invalid' | 'storage' };
 
 class InvalidArchiveError extends Error {}
 
@@ -202,7 +198,7 @@ class DeflateStream {
   }
 }
 
-type ProgressListener = (progress: ExtractionProgress) => void;
+type ProgressListener = (progress: ManifestInstallProgress) => void;
 
 async function writeEntry(
   archive: FileHandle,
@@ -249,11 +245,8 @@ function createTarget(uri: string, bytes: number) {
   return file;
 }
 
-export class ManifestExtractor {
-  /**
-   * Extracts the only file in a ZIP archive to a new file at `targetUri`. The caller owns the
-   * archive and, after success, the target. A failure removes only a target created by this call.
-   */
+/** Extracts the only file in a ZIP archive after checking that every byte is accounted for. */
+export class ManifestExtractor implements ManifestArchiveExtractor {
   async extract(
     archiveUri: string,
     targetUri: string,
