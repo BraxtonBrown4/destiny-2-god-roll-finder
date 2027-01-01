@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import type { DefinitionTable } from '../constants/manifestSchema';
+import { WEAPON_ITEM_TYPE, type DefinitionTable } from '../constants/manifestSchema';
 import { isBungieHash, type BungieHash } from '../utils/bungieHash';
 import type { JsonObject } from '../utils/jsonFields';
 import type { DefinitionRepository, Lookup, WeaponSocket } from './weaponModels';
@@ -47,7 +47,7 @@ let definitions: FakeDefinitions;
 let repository: WeaponSocketRepository;
 
 function setWeapon(...socketEntries: unknown[]) {
-  definitions.set(ITEMS, WEAPON, { sockets: { socketEntries } });
+  definitions.set(ITEMS, WEAPON, { itemType: WEAPON_ITEM_TYPE, sockets: { socketEntries } });
 }
 
 /** Store a plug set from pairs of a plug hash and its `currentlyCanRoll`. */
@@ -93,21 +93,38 @@ describe('weapon lookup', () => {
     expect(await repository.findWeaponSockets(WEAPON)).toEqual({ status: 'malformed' });
   });
 
-  it.each([{}, { sockets: null }, { sockets: { socketEntries: [] } }])(
-    'finds no sockets in %j',
-    async (weapon) => {
-      definitions.set(ITEMS, WEAPON, weapon);
-      expect(await repository.findWeaponSockets(WEAPON)).toEqual({ status: 'found', value: [] });
-    },
-  );
+  it('finds no sockets only when the list is present and empty', async () => {
+    setWeapon();
+    expect(await repository.findWeaponSockets(WEAPON)).toEqual({ status: 'found', value: [] });
+  });
 
-  it.each([{ sockets: [] }, { sockets: 0 }, { sockets: {} }, { sockets: { socketEntries: {} } }])(
-    'reports %j as malformed',
-    async (weapon) => {
-      definitions.set(ITEMS, WEAPON, weapon);
-      expect(await repository.findWeaponSockets(WEAPON)).toEqual({ status: 'malformed' });
-    },
-  );
+  it.each([
+    {},
+    { sockets: null },
+    { sockets: [] },
+    { sockets: {} },
+    { sockets: { socketEntries: null } },
+    { sockets: { socketEntries: {} } },
+  ])('reports a weapon with %j as malformed', async (fields) => {
+    definitions.set(ITEMS, WEAPON, { itemType: WEAPON_ITEM_TYPE, ...fields });
+    expect(await repository.findWeaponSockets(WEAPON)).toEqual({ status: 'malformed' });
+  });
+
+  it.each([
+    { itemType: undefined, status: 'malformed' },
+    { itemType: null, status: 'malformed' },
+    { itemType: String(WEAPON_ITEM_TYPE), status: 'malformed' },
+    { itemType: 0, status: 'missing' },
+    { itemType: WEAPON_ITEM_TYPE - 1, status: 'missing' },
+  ])('reports an item of type $itemType as $status', async ({ itemType, status }) => {
+    definitions.set(ITEMS, WEAPON, { itemType, sockets: { socketEntries: [] } });
+    expect(await repository.findWeaponSockets(WEAPON)).toEqual({ status });
+  });
+
+  it('reports an item of another type as missing even when it has no socket list', async () => {
+    definitions.set(ITEMS, WEAPON, { itemType: WEAPON_ITEM_TYPE - 1 });
+    expect(await repository.findWeaponSockets(WEAPON)).toEqual({ status: 'missing' });
+  });
 
   it('passes database failures to the caller', async () => {
     jest.spyOn(definitions, 'findDefinitions').mockRejectedValue(new Error('Synthetic failure.'));

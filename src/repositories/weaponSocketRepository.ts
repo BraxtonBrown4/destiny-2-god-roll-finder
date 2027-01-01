@@ -1,5 +1,7 @@
+import { WEAPON_ITEM_TYPE } from '../constants/manifestSchema';
 import type { BungieHash } from '../utils/bungieHash';
 import {
+  hasField,
   isJsonObject,
   readArray,
   readBoolean,
@@ -10,24 +12,20 @@ import {
   type JsonObject,
 } from '../utils/jsonFields';
 import { assignSocketRoles } from './socketRole';
-import type { DefinitionRepository, Lookup, WeaponPlug, WeaponSocket } from './weaponModels';
+import {
+  getFoundValue,
+  type DefinitionRepository,
+  type Lookup,
+  type WeaponPlug,
+  type WeaponSocket,
+} from './weaponModels';
 
 type Definitions = ReadonlyMap<BungieHash, Lookup<JsonObject>>;
 type PlugListing = Pick<WeaponPlug, 'hash' | 'source' | 'canCurrentlyRoll'>;
 
-function findValue(definitions: Definitions, hash: BungieHash): JsonObject | null {
-  const lookup = definitions.get(hash);
-  return lookup?.status === 'found' ? lookup.value : null;
-}
-
-/** Tell an absent field apart from an unusable one, which the JSON readers both return as null. */
-function isAbsent(source: JsonObject, field: string): boolean {
-  return (source[field] ?? null) === null;
-}
-
 /** Zero is how the Manifest writes "no reference", so it is not damage either. */
 function hasReference(source: JsonObject, field: string): boolean {
-  return !isAbsent(source, field) && source[field] !== 0;
+  return hasField(source, field) && source[field] !== 0;
 }
 
 /** Combine two entries for one plug. Neither true nor false is claimed when they leave doubt. */
@@ -48,7 +46,7 @@ class SocketListing {
     }
     // The winning source comes first, which also gives the plugs their documented order.
     this.addPlugSet('randomized', entry, 'randomizedPlugSetHash', plugSets);
-    if (!isAbsent(entry, 'reusablePlugItems')) this.addPlugItems('reusable', entry);
+    if (hasField(entry, 'reusablePlugItems')) this.addPlugItems('reusable', entry);
     this.addPlugSet('reusable', entry, 'reusablePlugSetHash', plugSets);
     if (hasReference(entry, 'singleInitialItemHash')) {
       this.addPlug('initial', readHash(entry, 'singleInitialItemHash'), null);
@@ -70,8 +68,7 @@ class SocketListing {
     plugSets: Definitions,
   ) {
     if (!hasReference(entry, field)) return;
-    const hash = readHash(entry, field);
-    this.addPlugItems(source, hash && findValue(plugSets, hash));
+    this.addPlugItems(source, getFoundValue(plugSets, readHash(entry, field)));
   }
 
   /** A socket entry and a plug set both list their plugs in `reusablePlugItems`. */
@@ -105,13 +102,6 @@ class SocketListing {
   }
 }
 
-/** Return the unchecked socket entries, or null when the weapon's socket block is unusable. */
-function readSocketEntries(weapon: JsonObject): readonly unknown[] | null {
-  // Some weapons might have no sockets at all, which is not damage.
-  if (isAbsent(weapon, 'sockets')) return [];
-  return readArray(readObject(weapon, 'sockets'), 'socketEntries');
-}
-
 function readPlugSetHashes(entry: unknown): BungieHash[] {
   const socket = isJsonObject(entry) ? entry : null;
   return [
@@ -141,8 +131,8 @@ export class WeaponSocketRepository {
 
   /**
    * Return every socket in the weapon's own order, using at most three lookups. The result is
-   * `malformed` when the weapon or its socket list is unusable. Damage inside the list stays visible
-   * on the affected socket or plug instead. The item is not checked to be a weapon.
+   * `missing` when the item is not a weapon, and `malformed` when its type or its socket list is
+   * unusable. Damage inside the list stays visible on the affected socket or plug instead.
    */
   async findWeaponSockets(hash: BungieHash): Promise<Lookup<readonly WeaponSocket[]>> {
     const weapons = await this.definitions.findDefinitions('DestinyInventoryItemDefinition', [
@@ -150,7 +140,10 @@ export class WeaponSocketRepository {
     ]);
     const weapon = weapons.get(hash) ?? { status: 'missing' };
     if (weapon.status !== 'found') return weapon;
-    const entries = readSocketEntries(weapon.value);
+    const itemType = readNumber(weapon.value, 'itemType');
+    if (itemType === null) return { status: 'malformed' };
+    if (itemType !== WEAPON_ITEM_TYPE) return { status: 'missing' };
+    const entries = readArray(readObject(weapon.value, 'sockets'), 'socketEntries');
     if (!entries) return { status: 'malformed' };
 
     const plugSets = await this.definitions.findDefinitions(
@@ -164,7 +157,7 @@ export class WeaponSocketRepository {
     );
     const sockets = listings.map(({ plugs, isComplete }, index) => ({
       index,
-      plugs: plugs.map((plug) => createPlug(plug, findValue(items, plug.hash))),
+      plugs: plugs.map((plug) => createPlug(plug, getFoundValue(items, plug.hash))),
       isComplete,
     }));
     return { status: 'found', value: assignSocketRoles(sockets) };

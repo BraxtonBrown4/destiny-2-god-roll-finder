@@ -9,8 +9,8 @@ import {
   type ManifestFixture,
 } from '../fixtures/manifest/manifestFixture';
 import {
-  EXPECTED_LOOKUPS,
   MANIFEST_ROWS,
+  OTHER_ITEMS,
   WEAPON_HASHES,
   WEAPON_SCENARIOS,
 } from '../fixtures/manifest/weaponScenarios';
@@ -32,7 +32,9 @@ describe.each<JsonStorage>(['text', 'blob'])('weapon sockets stored as %s', (sto
     'maps the sockets and rolls of $name',
     async ({ identity, sockets, rolls }) => {
       const lookup = await repository.findWeaponSockets(identity.hash);
-      expect(lookup).toStrictEqual({ status: 'found', value: sockets });
+      expect(lookup).toStrictEqual(
+        sockets ? { status: 'found', value: sockets } : { status: 'malformed' },
+      );
       if (lookup.status !== 'found') return;
 
       const actual = rolls.map(({ first, second }) => ({
@@ -50,14 +52,14 @@ describe.each<JsonStorage>(['text', 'blob'])('weapon sockets stored as %s', (sto
     },
   );
 
-  it.each([...EXPECTED_LOOKUPS])('reports item %s as %s', async (hash, status) => {
-    expect((await repository.findWeaponSockets(hash)).status).toBe(status);
+  it.each(OTHER_ITEMS)('reports item $hash as $weapon', async ({ hash, weapon }) => {
+    expect(await repository.findWeaponSockets(hash)).toEqual({ status: weapon });
   });
 
   it.each([
     { label: 'plug sets', weapon: WEAPON_HASHES.reissue, queries: 3 },
     // An empty batch is not sent to the database.
-    { label: 'seven sockets and no plug sets', weapon: WEAPON_HASHES.unusual, queries: 2 },
+    { label: 'nine sockets and no plug sets', weapon: WEAPON_HASHES.unusual, queries: 2 },
   ])('uses $queries queries for a weapon with $label', async ({ weapon, queries }) => {
     const readAll = jest.spyOn(fixture.manifest, 'readAll');
     try {

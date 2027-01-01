@@ -55,6 +55,8 @@ describe('socket roles', () => {
     ['batteries', 'magazine'],
     ['guards', 'magazine'],
     ['arrows', 'magazine'],
+    ['stocks', 'stock'],
+    ['grips', 'grip'],
     ['origins', 'origin'],
   ])('recognizes %s as %s without a trait column', (category, role) => {
     expect(assign([category])).toEqual([[role, null]]);
@@ -113,6 +115,14 @@ describe('trait columns after an unclear socket', () => {
       isComplete: true,
     },
     { label: 'a trait plug and an unknown one', categories: ['test', 'frames'], isComplete: true },
+    { label: 'an unknown plug and missing data', categories: ['test'], isComplete: false },
+    { label: 'an unknown plug and an unusable one', categories: ['test', null], isComplete: true },
+    { label: 'an unknown plug and an empty one', categories: ['test', ''], isComplete: true },
+    {
+      label: 'other roles and missing data',
+      categories: ['barrels', 'origins'],
+      isComplete: false,
+    },
   ])('are unknown when it has $label', ({ categories, isComplete }) => {
     // The column before the unclear socket is certain, and none after it can be.
     expect(assignAll([trait, { categories, isComplete }, trait, trait])).toEqual([
@@ -126,13 +136,6 @@ describe('trait columns after an unclear socket', () => {
   it.each([
     { label: 'complete and empty', categories: [], isComplete: true, role: 'other' },
     { label: 'unrecognized', categories: ['test'], isComplete: true, role: 'other' },
-    { label: 'partly unusable', categories: ['test', null], isComplete: true, role: 'other' },
-    {
-      label: 'unrecognized and incomplete',
-      categories: ['test'],
-      isComplete: false,
-      role: 'other',
-    },
     {
       label: 'a mix without traits',
       categories: ['barrels', 'origins'],

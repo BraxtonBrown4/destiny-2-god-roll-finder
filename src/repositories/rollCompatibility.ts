@@ -11,8 +11,9 @@ export type RollChoices = ReadonlyMap<number, readonly BungieHash[]>;
  * Tell whether one weapon can hold a chosen perk in every restricted trait column at once. Pass the
  * sockets of a single weapon version.
  *
- * Every listed perk counts, including those whose `canCurrentlyRoll` is false or null. To apply a
- * stricter rule, remove those plugs from the sockets first.
+ * Every listed perk counts, including those whose `canCurrentlyRoll` is false or null, and an
+ * `initial` perk outside the randomized plugs, which is not proven to combine with the randomized
+ * plugs of other sockets. To apply a stricter rule, remove those plugs from the sockets first.
  *
  * A false result is not conclusive when a socket is not complete or a trait socket has no column
  * number, because the perk could be in the part that is unknown.

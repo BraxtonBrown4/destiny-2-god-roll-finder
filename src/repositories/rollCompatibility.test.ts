@@ -114,6 +114,17 @@ describe('roll compatibility', () => {
     expect(supportsRoll(sockets, new Map([[2, [CEDAR]]]))).toBe(false);
   });
 
+  it('counts an initial perk beside the randomized perks of another column', () => {
+    const { plugs, ...fixed } = socket(0, 1, [ALDER], null);
+    const initial = plugs.map((plug): WeaponPlug => ({ ...plug, source: 'initial' }));
+    const sockets = [{ ...fixed, plugs: initial }, socket(1, 2, [CEDAR])];
+    const choices = new Map([
+      [1, [ALDER]],
+      [2, [CEDAR]],
+    ]);
+    expect(supportsRoll(sockets, choices)).toBe(true);
+  });
+
   it.each([true, false, null])(
     'counts a listed perk whose canCurrentlyRoll is %s',
     (canCurrentlyRoll) => {
