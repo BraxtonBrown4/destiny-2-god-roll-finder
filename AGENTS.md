@@ -10,12 +10,12 @@
 
 ## Isolated parallel work
 
-- Claude coordinates the work and delegates implementation to subagents. The owner oversees it, approves the plan for each ticket before implementation and approves each merge. For every ticket, the coordinator proposes a short plan, assigns one subagent to implement it and a different subagent to review it independently, then verifies the results and CI before asking for merge approval.
-- Work on one ticket at a time by default and never more than two active implementation lanes, including lanes delegated to subagents. This is a project policy, not a product limit. Increase it only with owner agreement, when enough independent tickets are ready and usage and review capacity permit.
+- Claude coordinates the work and delegates implementation to subagents. The owner oversees it, approves the plan for each ticket before implementation and approves each merge, unless an [approved batch](#owner-approved-batches) covers them. For every ticket, the coordinator proposes a short plan, assigns one subagent to implement it, runs the [review sequence](#review-sequence-for-every-pr), then verifies the results and CI before asking for merge approval.
+- Outside an approved batch, work on one ticket at a time by default and never more than two active implementation lanes, including lanes delegated to subagents. This is a project policy, not a product limit. Increase it only with owner agreement, when enough independent tickets are ready and usage and review capacity permit.
 - Prefer one implementation agent per ticket. Use specialized subagents only for clearly independent, bounded work where the expected benefit outweighs usage; the parent remains responsible for scope, coordinating edits and verification. Do not create additional independent ticket lanes without coordination.
 - Choose independent issues only after reviewing their dependencies and likely changed files. Never allow concurrent agents or subagents to modify the same shared files without coordination. Keep shared configuration, dependency lockfiles, database schema, common interfaces and documentation under one active writer at a time.
 - Use the owner's included Claude usage only. Subagents share the same allowance and consume it faster. Reduce concurrency or pause new work near the limit. Do not switch to paid API usage, buy credits, or enable additional spending without explicit owner approval.
-- One issue per development branch and isolated working directory. Follow `<type>/<issue-number>-<short-kebab-description>` and Conventional Commits. Never commit or push directly to `main`.
+- One issue per development branch and isolated working directory, unless an approved batch groups tickets into one PR. Follow `<type>/<issue-number>-<short-kebab-description>` and Conventional Commits. Never commit or push directly to `main`.
 - Make small, atomic commits of logically related changes at meaningful implementation milestones. Keep implementation, tests and documentation together when they form one coherent change; avoid mixing unrelated work or arbitrary tiny commits. Review the staged diff and run appropriate focused checks before committing. Local commits need not each be pushed: batch related commits for review and avoid unnecessary CI runs. Retain squash merging for `main`.
 - For parallel local work, use a separate Git worktree from current `origin/main`. For example, from the primary repository, after confirming the branch name and directory are unused:
 
@@ -32,6 +32,25 @@
 - Claude's cloud workspace runs Linux, so it cannot build or run the iOS app. Use hosted macOS CI or the owner's machine for native and device evidence. It also cannot reach the GitHub project board, so the owner makes project status changes there or with the ticket workflow commands.
 - Before review and again if the base changes before merge, incorporate current main using an agreed safe Git strategy and rerun affected checks. Do not force push or resolve conflicting concurrent edits without coordination. Merge one PR at a time.
 
+## Owner-approved batches
+
+The owner can approve a batch: a written plan that lists its tickets and PRs. The approval covers only that plan and ends with it. All other work keeps the per-ticket approvals.
+
+- Run at most four implementation lanes at once. Each file has one owning agent at a time.
+- A PR can cover several tickets when the plan groups them. Name the branch after one of its issues and link every ticket.
+- The coordinator can merge the batch's PRs without asking again, once both reviewers approve and all required checks pass.
+- The owner keeps the final say on important decisions. Stop and ask about scope or product changes, new permissions, dependencies the plan does not list, data-loss risk, weaker safety, or changes to GitHub's required checks.
+
+## Review sequence for every PR
+
+1. One agent builds the change with tests and runs every local check.
+2. Two independent reviewers check it. Neither is an author. The first covers correctness, data safety and failure cases. The second covers acceptance criteria, test strength, simplicity, standards and documentation.
+3. A worker fixes every blocking and should-fix finding, adding a failing test first where possible. Fix minor findings when cheap and record the rest.
+4. Both reviewers check the new version. Repeat until both approve. After three rounds without agreement, stop and ask the owner.
+5. The coordinator reads the result, pushes once and waits for all required checks. It merges only with owner approval, given for that PR or through an approved batch.
+
+Review locally before pushing where possible, because each push can cost a full macOS run.
+
 ## Efficiency and blocked work
 
 - Prefer the smallest maintainable solution that satisfies the acceptance criteria. Avoid unrelated refactoring, speculative infrastructure, redundant investigation and duplicate validation without a relevant change.
@@ -45,8 +64,8 @@
 - An explicit owner instruction to implement an issue authorizes edits in that issue's scope. Unless the task explicitly restricts publication, it also authorizes a compliant commit, push of the issue branch and creation of a PR for review, subject to tool and sandbox approvals. Read-only requests are not implementation authorization.
 - Open regular pull requests, not drafts. A regular PR is a review and collaboration record, not a declaration that implementation or verification is complete. Record outstanding work, pending or failed checks, and limitations in the PR; update evidence as work progresses. Leave the PR open during corrections and validation.
 - Link the implementation issue and explain how the results address its acceptance criteria. Use any clear format. Review the latest ticket, implementation, tests and results together before merge.
-- Verify fresh passing checks on the current head and base, complete acceptance-criteria evidence and technical review before recommending an owner-approved merge. If evidence becomes incomplete, update the PR and withhold the merge recommendation; do not switch it to draft. Never merge with missing, pending, failed or stale required checks.
+- Verify fresh passing checks on the current head and base, complete acceptance-criteria evidence and technical review before merging or recommending a merge. If evidence becomes incomplete, update the PR and withhold the merge recommendation; do not switch it to draft. Never merge with missing, pending, failed or stale required checks.
 - Use the PR template as guidance. Include commands, results, documentation changes and security findings. Use `Closes #N` for completed tickets and `Refs #N` for interim work. Never claim tests were run when they were not.
 - Run applicable existing checks, including `git diff --check`, and `npm run validate` once established. For changed application code, include relevant positive, negative and edge-case tests. Report missing or unavailable checks and distinguish cloud bundling, simulators and real-device evidence.
-- Do not enable auto-merge, close issues prematurely or change repository protections. Owner approval is required for each merge. The coordinator may merge a pull request only after the owner approves that merge and all required checks pass on its current head. Subagents never merge. Completed tickets close through their final PR; post-merge-only verification must be recorded before closing manually.
+- Do not enable auto-merge, close issues prematurely or change repository protections. Merge only under step 5 of the [review sequence](#review-sequence-for-every-pr), with all required checks passing on the current head. Subagents never merge. Completed tickets close through their final PR; post-merge-only verification must be recorded before closing manually.
 - Return the PR URL, changed files, AC evidence, checks and unresolved blockers. Review-only GitHub changes need not be checked out locally. After an approved merge, remove a worktree or local branch only after confirming no uncommitted or unmerged work would be lost.

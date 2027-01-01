@@ -1,10 +1,14 @@
 version: 2
+# A limit of 0 turns off version updates. Security alerts and security update PRs are
+# separate repository settings, and this limit does not apply to them.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0

@@ -8,15 +8,22 @@ const sha = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value)
 
 function eligibleJob(run, { jobs, total_count }) {
   const validate = run.path === validation;
-  const gate = validate ? 'SonarQube quality gate' : 'Native smoke (iOS and iPadOS)';
-  const guard = validate ? 'Require successful validation' : 'Require every selected job';
+  // Each gate runs after the Mac job and may fail only at its prerequisite guard.
+  const guards = new Map(
+    validate
+      ? [
+          ['Validation (macOS)', 'Require the Linux and macOS jobs'],
+          ['SonarQube quality gate', 'Require successful validation'],
+        ]
+      : [['Native smoke (iOS and iPadOS)', 'Require every selected job']],
+  );
   const results = new Map(jobs.map((job) => [job.name, job]));
   const building = results.get('build')?.conclusion === 'cancelled';
-  const target = validate ? 'Validation (macOS)' : building ? 'build' : 'simulator';
+  const target = validate ? 'macOS checks' : building ? 'build' : 'simulator';
   const expected = [
-    gate,
+    ...guards.keys(),
     target,
-    ...(validate ? ['Validation (Linux)'] : ['select', building ? 'simulator' : 'build']),
+    ...(validate ? ['Validation (Linux)'] : ['select', 'linux', building ? 'simulator' : 'build']),
   ];
   if (
     total_count !== expected.length ||
@@ -38,12 +45,12 @@ function eligibleJob(run, { jobs, total_count }) {
       !Array.isArray(job.steps)
     )
       return;
-    if (name === gate) {
+    if (guards.has(name)) {
       const failed = job.steps.filter((step) => step.conclusion === 'failure');
       if (
         job.conclusion !== 'failure' ||
         failed.length !== 1 ||
-        failed[0].name !== guard ||
+        failed[0].name !== guards.get(name) ||
         job.steps.some((step) => !['success', 'failure', 'skipped'].includes(step.conclusion))
       )
         return;

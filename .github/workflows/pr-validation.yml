@@ -15,24 +15,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
-    name: Validation (${{ matrix.platform }})
-    runs-on: ${{ matrix.runner }}
+  linux:
+    name: Validation (Linux)
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: Linux
-            runner: ubuntu-24.04
-          - platform: macOS
-            runner: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Analyze the PR head and its LCOV against the complete Git history.
-          ref: ${{ runner.os == 'Linux' && github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: ${{ runner.os == 'Linux' && '0' || '1' }}
+          # Linux tests the PR head, which Sonar analyzes with its LCOV and the complete history.
+          # The Mac tests the merge revision, as GitHub checks out by default.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -51,7 +44,7 @@ jobs:
             exit 1
           fi
       - name: Validate branch and introduced commits
-        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request'
         env:
           BRANCH: ${{ github.head_ref }}
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -69,46 +62,61 @@ jobs:
       - name: Run Node regression tests
         run: node --test scripts/*.test.mjs
       - name: Check types
-        if: runner.os == 'Linux'
         run: npm run typecheck
       - name: Lint source
-        if: runner.os == 'Linux'
         run: npm run lint
       - name: Verify ESLint rules against fixtures
-        if: runner.os == 'Linux'
         run: node scripts/verify-eslint.cjs
       - name: Check formatting
-        if: runner.os == 'Linux'
         run: npm run format:check
       - name: Check documentation
-        if: runner.os == 'Linux'
         run: npm run check:docs
       - name: Check naming
-        if: runner.os == 'Linux'
         run: npm run check:names
       - name: Check architecture
-        if: runner.os == 'Linux'
         run: npm run check:architecture
       - name: Check Expo package compatibility
-        if: runner.os == 'Linux'
         run: npm run check:expo
       - name: Run pinned Expo Doctor
-        if: runner.os == 'Linux'
         run: npm run check:doctor
+      # Without an explicit blocking=false, findings fail the job.
+      - name: Decide whether audit findings block
+        id: audit-policy
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/selectAudit.mjs "$EVENT" "$BASE" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
       - name: Audit all dependencies
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
+        id: audit-all
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}
         run: npm audit
       - name: Audit production dependencies
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && runner.os == 'Linux' }}
+        id: audit-production
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: ${{ steps.audit-policy.outputs.blocking == 'false' }}
         run: npm audit --omit=dev
+      - name: Report audit findings
+        if: ${{ !cancelled() && (steps.audit-all.outcome == 'failure' || steps.audit-production.outcome == 'failure') }}
+        env:
+          BLOCKING: ${{ steps.audit-policy.outputs.blocking }}
+        run: |
+          message='npm audit found advisories or could not finish. Open the audit steps for details.'
+          level=error
+          if [[ "$BLOCKING" == false ]]; then
+            level=warning
+            message="$message This does not block the run. See docs/DEPENDENCY_AND_SECRET_CHECKS.md."
+          fi
+          echo "::$level title=npm audit::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
       - name: Bind Jest coverage to the tested revision
-        if: runner.os == 'Linux'
         run: |
           [[ -s coverage/lcov.info ]]
           git rev-parse HEAD > coverage/revision.txt
           sha256sum coverage/lcov.info > coverage/lcov.sha256
       - name: Publish Jest LCOV for the quality gate
-        if: runner.os == 'Linux'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: lcov-${{ github.run_id }}-${{ github.sha }}
@@ -120,16 +128,67 @@ jobs:
           retention-days: 7
           overwrite: true
 
+  # The Mac starts only after Linux passes. The gate below reports the required check.
+  macos:
+    name: macOS checks
+    needs: linux
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Verify the pinned toolchain
+        env:
+          EXPECTED_NPM_VERSION: '11.21.3'
+        run: |
+          uname -sm
+          node -p 'process.version + " " + process.platform + "/" + process.arch'
+          npm_version="$(npm --version)"
+          echo "npm $npm_version"
+          if [[ "$npm_version" != "$EXPECTED_NPM_VERSION" ]]; then
+            echo "::error::Expected npm $EXPECTED_NPM_VERSION bundled with the pinned Node.js release, found $npm_version."
+            exit 1
+          fi
+      - name: Install locked dependencies with strict peer and lifecycle policies
+        run: npm ci --strict-peer-deps --strict-allow-scripts
+      - name: Verify native dependency compatibility
+        run: node scripts/checkNativeDependencies.mjs
+      - name: Run Jest and report coverage
+        run: npm run test:ci
+      - name: Run Node regression tests
+        run: node --test scripts/*.test.mjs
+
+  # GitHub counts a skipped required job as success, so this job always runs.
+  macos-gate:
+    name: Validation (macOS)
+    needs: [linux, macos]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the Linux and macOS jobs
+        env:
+          LINUX: ${{ needs.linux.result }}
+          MACOS: ${{ needs.macos.result }}
+        run: |
+          echo "Linux: $LINUX, macOS: $MACOS"
+          [[ "$LINUX:$MACOS" == success:success ]]
+
   sonar:
     name: SonarQube quality gate
-    needs: validate
+    needs: macos-gate
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Require successful validation
         env:
-          VALIDATION: ${{ needs.validate.result }}
+          VALIDATION: ${{ needs.macos-gate.result }}
         run: '[[ "$VALIDATION" == success ]]'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

@@ -30,7 +30,7 @@ does not scan older history on main, uncommitted files or nested archives. If a 
 found, revoke or rotate it with the provider, remove it from affected commits, and verify the
 replacement range before requesting review. Keep the credential itself out of logs and tickets.
 
-## npm audits and Dependabot
+## npm audits
 
 [PR validation](../.github/workflows/pr-validation.yml) runs both npm audits on Linux after a
 successful strict lockfile install, even when another validation step fails. Reproduce with the
@@ -45,16 +45,36 @@ npm audit --omit=dev
 On December 10, 2026, both commands exited 0 and reported zero vulnerabilities after a strict
 install of the lockfile from main at `d0b681a`.
 
-Both audits retain npm's full output and fail CI at npm's default severity threshold. Run both
-commands even if the first fails. For a finding, use the advisory link and affected dependency path
-from npm's report to identify a compatible remediation, then rerun the audits and applicable tests.
-An audit registry error is a failed check. Do not force a downgrade, mute advisories, or use
-`npm audit fix --force`.
+Both audits keep npm's full output and use npm's default severity threshold.
+[The selector](../scripts/selectAudit.mjs) decides whether a failed audit also fails the run:
 
-[Dependabot configuration](../.github/dependabot.yml) schedules weekly npm and GitHub Actions
-version-update checks. GitHub reads this configuration from the default branch. Dependabot alerts
-are a separate repository setting. The owner confirmed that alerts and grouped security updates
-are enabled and that the low-impact development alert auto-dismiss preset is disabled.
+| Change                                                                     | Failed audit                              |
+| -------------------------------------------------------------------------- | ----------------------------------------- |
+| Any `package.json`, `package-lock.json`, `npm-shrinkwrap.json` or `.npmrc` | Fails the check                           |
+| Unknown event, unknown changed files or an empty comparison                | Fails the check                           |
+| Push to `main`                                                             | Warning; the daily audit fails for `main` |
+| Any other PR                                                               | Warning annotation and job summary entry  |
+
+Both sides of a rename count, and changes that only `main` made do not. The
+[daily audit](../.github/workflows/dependency-audit.yml) checks the lockfile on `main` at 09:37 UTC
+and fails when there are findings. It creates no issues, so watch for GitHub's failed-run
+notification. You can also start it from the Actions tab. GitHub disables scheduled workflows in a
+public repository after 60 days without activity.
+
+`npm run validate` still fails on any advisory. Run both commands even if the first fails. For a
+finding, use the advisory link and affected dependency path from npm's report to identify a
+compatible remediation, then rerun the audits and applicable tests. An audit registry error counts
+as a failed audit. Do not force a downgrade, mute advisories, or use `npm audit fix --force`.
+
+## Dependabot
+
+[Dependabot configuration](../.github/dependabot.yml) turns off version updates for npm and GitHub
+Actions with
+[`open-pull-requests-limit: 0`](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-version-updates).
+GitHub reads this configuration from the default branch. Dependabot alerts and security updates are
+separate repository settings that the limit does not affect. The owner confirmed that alerts and
+grouped security updates are enabled and that the low-impact development alert auto-dismiss preset
+is disabled.
 [Owner verification](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/15#issuecomment-7601436015)
 [Auto-dismiss verification](https://github.com/BraxtonBrown4/destiny-2-god-roll-finder/issues/15#issuecomment-7601488358)
 
