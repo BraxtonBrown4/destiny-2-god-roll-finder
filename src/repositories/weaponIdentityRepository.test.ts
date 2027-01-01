@@ -126,7 +126,9 @@ describe('weapon fields', () => {
   it('maps every field from its own source', async () => {
     definitions.set(SLOTS, hash(WEAPON_SLOTS.power), named('Test Slot'));
     definitions.set(ELEMENTS, ELEMENT, named('Test Element'));
-    definitions.set(STAT_GROUPS, GROUP, { scaledStats: [{ statHash: BAY, maximumValue: 90 }] });
+    definitions.set(STAT_GROUPS, GROUP, {
+      scaledStats: [{ statHash: BAY, maximumValue: 90, displayAsNumeric: true }],
+    });
     expect(
       await mapWeapon({
         displayProperties: { name: 'Test Weapon', icon: '/synthetic/weapon.png' },
@@ -153,7 +155,7 @@ describe('weapon fields', () => {
       rarity: { key: 'exotic', label: 'Test Rarity', source: WEAPON_RARITIES.exotic },
       version: { watermarkPath: '/synthetic/watermark.png', seasonHash: SEASON },
       thumbnailPath: '/synthetic/weapon.png',
-      stats: [{ hash: BAY, name: 'Test Bay', value: 45, maximum: 90 }],
+      stats: [{ hash: BAY, name: 'Test Bay', value: 45, maximum: 90, isNumeric: true }],
     });
   });
 
@@ -285,8 +287,8 @@ describe('stats', () => {
   it('lists the stats of the group in its order, and no others', async () => {
     const stats = await mapStats(
       [
-        { statHash: BAY, maximumValue: 100 },
-        { statHash: ASH, maximumValue: 80 },
+        { statHash: BAY, maximumValue: 100, displayAsNumeric: false },
+        { statHash: ASH, maximumValue: 80, displayAsNumeric: true },
       ],
       {
         [ASH]: { statHash: ASH, value: 35 },
@@ -295,8 +297,8 @@ describe('stats', () => {
       },
     );
     expect(stats).toEqual([
-      { hash: BAY, name: 'Test Bay', value: 0, maximum: 100 },
-      { hash: ASH, name: 'Test Ash', value: 35, maximum: 80 },
+      { hash: BAY, name: 'Test Bay', value: 0, maximum: 100, isNumeric: false },
+      { hash: ASH, name: 'Test Ash', value: 35, maximum: 80, isNumeric: true },
     ]);
   });
 
@@ -309,18 +311,21 @@ describe('stats', () => {
     { label: 'the value of another stat', values: { [ASH]: { statHash: BAY, value: 35 } } },
   ])('keeps an applicable stat without a value when there is $label', async ({ values }) => {
     expect(await mapStats([{ statHash: ASH, maximumValue: 80 }], values)).toEqual([
-      { hash: ASH, name: 'Test Ash', value: null, maximum: 80 },
+      { hash: ASH, name: 'Test Ash', value: null, maximum: 80, isNumeric: null },
     ]);
   });
 
-  it('keeps a stat whose definition or maximum is unusable', async () => {
+  it('keeps a stat whose definition or group fields are unusable', async () => {
     definitions.set(STATS, BAY, null);
-    const stats = await mapStats([{ statHash: CORK }, { statHash: BAY, maximumValue: '100' }], {
-      [CORK]: { statHash: CORK, value: 12 },
-    });
+    const stats = await mapStats(
+      [{ statHash: CORK }, { statHash: BAY, maximumValue: '100', displayAsNumeric: 1 }],
+      {
+        [CORK]: { statHash: CORK, value: 12 },
+      },
+    );
     expect(stats).toEqual([
-      { hash: CORK, name: null, value: 12, maximum: null },
-      { hash: BAY, name: null, value: null, maximum: null },
+      { hash: CORK, name: null, value: 12, maximum: null, isNumeric: null },
+      { hash: BAY, name: null, value: null, maximum: null, isNumeric: null },
     ]);
   });
 
@@ -333,7 +338,21 @@ describe('stats', () => {
       { statHash: '1006' },
       { statHash: ASH },
     ]);
-    expect(stats).toEqual([{ hash: ASH, name: 'Test Ash', value: null, maximum: null }]);
+    expect(stats).toEqual([
+      { hash: ASH, name: 'Test Ash', value: null, maximum: null, isNumeric: null },
+    ]);
+  });
+
+  it('lists a repeated stat once, in its first position and with its first entry', async () => {
+    const stats = await mapStats([
+      { statHash: ASH },
+      { statHash: BAY, maximumValue: 100, displayAsNumeric: true },
+      { statHash: ASH, maximumValue: 80, displayAsNumeric: true },
+    ]);
+    expect(stats).toEqual([
+      { hash: ASH, name: 'Test Ash', value: null, maximum: null, isNumeric: null },
+      { hash: BAY, name: 'Test Bay', value: null, maximum: 100, isNumeric: true },
+    ]);
   });
 
   it('distinguishes a group without stats from an unavailable group', async () => {

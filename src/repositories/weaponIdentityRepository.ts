@@ -11,27 +11,21 @@ import type { BungieHash } from '../utils/bungieHash';
 import {
   isJsonObject,
   readArray,
+  readBoolean,
   readHash,
   readNumber,
   readObject,
   readString,
   type JsonObject,
 } from '../utils/jsonFields';
-import type {
-  Classification,
-  DefinitionRepository,
-  Lookup,
-  WeaponIdentity,
-  WeaponStat,
+import {
+  getFoundValue,
+  type Classification,
+  type DefinitionRepository,
+  type Lookup,
+  type WeaponIdentity,
+  type WeaponStat,
 } from './weaponModels';
-
-function findValue(
-  definitions: ReadonlyMap<BungieHash, Lookup<JsonObject>>,
-  hash: BungieHash,
-): JsonObject | null {
-  const lookup = definitions.get(hash);
-  return lookup?.status === 'found' ? lookup.value : null;
-}
 
 function readName(definition: JsonObject | null): string | null {
   return readString(readObject(definition, 'displayProperties'), 'name');
@@ -121,7 +115,7 @@ export class WeaponIdentityRepository {
     hash: BungieHash | null,
   ): Promise<JsonObject | null> {
     if (hash === null) return null;
-    return findValue(await this.definitions.findDefinitions(table, [hash]), hash);
+    return getFoundValue(await this.definitions.findDefinitions(table, [hash]), hash);
   }
 
   private async findStats(weapon: JsonObject): Promise<readonly WeaponStat[] | null> {
@@ -132,21 +126,21 @@ export class WeaponIdentityRepository {
     const scaledStats = readArray(group, 'scaledStats');
     if (!scaledStats) return null;
 
-    // An entry without a usable hash does not say which stat it means, so it cannot be listed.
-    const listed = scaledStats.flatMap((entry) => {
-      const stat = isJsonObject(entry) ? entry : null;
-      const hash = readHash(stat, 'statHash');
-      return hash === null ? [] : [{ hash, maximum: readNumber(stat, 'maximumValue') }];
-    });
-    const definitions = await this.definitions.findDefinitions(
-      'DestinyStatDefinition',
-      listed.map(({ hash }) => hash),
-    );
-    return listed.map(({ hash, maximum }) => ({
+    const entries = new Map<BungieHash, JsonObject>();
+    for (const entry of scaledStats) {
+      if (!isJsonObject(entry)) continue;
+      const hash = readHash(entry, 'statHash');
+      if (hash !== null && !entries.has(hash)) entries.set(hash, entry);
+    }
+    const definitions = await this.definitions.findDefinitions('DestinyStatDefinition', [
+      ...entries.keys(),
+    ]);
+    return [...entries].map(([hash, entry]) => ({
       hash,
-      name: readName(findValue(definitions, hash)),
+      name: readName(getFoundValue(definitions, hash)),
       value: readStatValue(weapon, hash),
-      maximum,
+      maximum: readNumber(entry, 'maximumValue'),
+      isNumeric: readBoolean(entry, 'displayAsNumeric'),
     }));
   }
 }
